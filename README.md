@@ -66,6 +66,6 @@ cd Dual-Mode-OAR-Rover
 - [ ] Dashboard RC control pad integration in `dashboard/index.html`.
 
 ## Team & Contributions
-- **Proyas Purkait** ([@Fade0087](https://github.com/Fade0087)) — Embedded C firmware (`16x4` Q-learning), circuit architecture, Web Serial dashboard, technical documentation
-- **[Teammate 1 Name]** ([@srijasadhu19-max](https://github.com/srijasadhu19-max)) — Chassis assembly, sensor mounts, physical prototyping
-- **[Teammate 2 Name]** ([@Lord-Fool](https://github.com/Lord-Fool)) — Hardware wiring, power distribution setup, field testing
+- **Fade0087** ([@Fade0087](https://github.com/Fade0087)) — Embedded C firmware (`16x4` Q-learning), circuit architecture, Web Serial dashboard, technical documentation
+- **srijasadhu19-max** ([@srijasadhu19-max](https://github.com/srijasadhu19-max)) — Chassis assembly, sensor mounts, physical prototyping
+- **Lord-Fool** ([@Lord-Fool](https://github.com/Lord-Fool)) — Hardware wiring, power distribution setup, field testing
