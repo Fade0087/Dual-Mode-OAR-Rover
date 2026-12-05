@@ -9,6 +9,7 @@
 > A mobile robot that learns to navigate around obstacles on its own using tabular Q-learning on an Arduino UNO, paired with a live browser-based telemetry console—currently being expanded into a dual-mode platform that switches between Autonomous AI navigation and manual RC control.
 
 ![AI-Powered OAR Dashboard & Prototype](docs/images/PreConnections1.jpeg)
+![AI-Powered OAR Dashboard & Prototype](docs/images/PostConnection1.jpeg)
 
 ## What This Project Does
 Most beginner obstacle-avoidance robots rely on hardcoded `if-else` rules (e.g., *"if distance < 20 cm, turn left"*). **AI-Powered OAR** runs a **16-state × 4-action Q-Learning agent** directly on an Arduino UNO.
