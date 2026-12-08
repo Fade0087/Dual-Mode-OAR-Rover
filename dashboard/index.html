@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-OAR Telemetry & Neural Q-Console</title>
+  <style>
+    :root {
+      --bg-base: #07090b;
+      --bg-surface: #0d1116;
+      --bg-surface-elevated: #141a22;
+      --bg-surface-overlay: #1b232e;
+      --border-subtle: #1f2937;
+      --border-prominent: #303e52;
+      --border-accent: #2dd4bf;
+      
+      --text-main: #f3f6fa;
+      --text-muted: #9aa7b8;
+      --text-dim: #64748b;
+      
+      --signal-cyan: #2dd4bf;
+      --signal-cyan-glow: rgba(45, 212, 191, 0.24);
+      --signal-amber: #f59e0b;
+      --signal-amber-glow: rgba(245, 158, 11, 0.25);
+      --signal-emerald: #34d399;
+      --signal-emerald-glow: rgba(52, 211, 153, 0.24);
+      --signal-rose: #fb7185;
+      --signal-rose-glow: rgba(251, 113, 133, 0.24);
+      --signal-indigo: #38bdf8;
+      --signal-purple: #a7f3d0;
+
+      --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Header and connection controls */
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--signal-cyan), var(--signal-indigo));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 14px var(--signal-cyan-glow);
+    }
+
+    .brand-icon svg {
+      width: 18px;
+      height: 18px;
+      fill: #ffffff;
+    }
+
+    .brand-text h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-base);
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .status-dot.connected {
+      background: var(--signal-emerald);
+      box-shadow: 0 0 8px var(--signal-emerald);
+    }
+
+    .status-dot.simulating {
+      background: var(--signal-amber);
+      box-shadow: 0 0 8px var(--signal-amber);
+    }
+
+    .btn {
+      background: var(--bg-surface-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      font-family: var(--font-mono);
+    }
+
+    .btn:hover {
+      background: var(--bg-surface-overlay);
+      border-color: var(--border-prominent);
+    }
+
+    .btn-primary {
+      background: var(--signal-cyan);
+      color: #041018;
+      border-color: var(--signal-cyan);
+    }
+
+    .btn-primary:hover {
+      background: #5eead4;
+      box-shadow: 0 0 12px var(--signal-cyan-glow);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.15);
+      color: var(--signal-rose);
+      border-color: rgba(244, 63, 94, 0.3);
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.25);
+      border-color: var(--signal-rose);
+    }
+
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--signal-amber);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-amber:hover {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--signal-amber);
+    }
+
+    .baud-select {
+      background: var(--bg-base);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+
+    /* Custom slim scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-prominent);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-dim);
+    }
+
+    /* Dashboard layout: 2 columns by default, 3rd logs column on demand */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 325px 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(rgba(45, 212, 191, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 55% 15%, rgba(45, 212, 191, 0.05) 0%, transparent 50%);
+      background-size: 22px 22px, 100% 100%;
+    }
+
+    main.with-logs {
+      grid-template-columns: 325px 1fr 310px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(16, 21, 28, 0.96) 0%, rgba(11, 15, 20, 0.98) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .panel-header {
+      padding: 10px 14px;
+      background: rgba(24, 32, 48, 0.4);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .panel-title::before {
+      content: "";
+      width: 4px;
+      height: 12px;
+      background: var(--signal-cyan);
+      border-radius: 2px;
+    }
+
+    .panel-body {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Sonar radar and sensor badges */
+    .radar-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .radar-sector-indicator {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hyst-badge {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      letter-spacing: 0.4px;
+    }
+
+    .hyst-idle {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text-dim);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .hyst-active {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--signal-amber);
+      border: 1px solid var(--signal-amber);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.3);
+      animation: pulseAlert 1.5s infinite;
+    }
+
+    .radar-canvas-container {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 250px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 55%, rgba(15, 23, 30, 0.96) 0%, rgba(6, 8, 11, 0.99) 100%);
+      border-radius: 8px;
+      border: 1px solid rgba(45, 212, 191, 0.16);
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .cam-btn.dim-active {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--signal-indigo);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .dim-legend-card {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(7, 9, 11, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      pointer-events: none;
+    }
+
+    .dim-legend-card strong {
+      color: var(--signal-indigo);
+    }
+
+    .radar-canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas#radarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .twin-panel {
+      flex: 1.3;
+      min-height: 280px;
+    }
+
+    .twin-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cam-btn {
+      background: var(--bg-base);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cam-btn:hover {
+      color: var(--text-main);
+      border-color: var(--border-prominent);
+    }
+
+    .cam-btn.active {
+      background: rgba(6, 182, 212, 0.16);
+      color: var(--signal-cyan);
+      border-color: rgba(6, 182, 212, 0.45);
+    }
+
+    .twin-overlay-bottom {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .twin-chip {
+      background: rgba(10, 13, 19, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 3px 8px;
+      color: var(--text-muted);
+    }
+
+    .center-bottom-row {
+      flex: 1;
+      min-height: 225px;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .sensor-distance-badges {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .sensor-badge {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .sensor-label {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .sensor-val {
+      font-size: 22px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--signal-cyan);
+    }
+
+    .sensor-band-tag {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .band-far { background: rgba(16, 185, 129, 0.15); color: var(--signal-emerald); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .band-med { background: rgba(6, 182, 212, 0.15); color: var(--signal-cyan); border: 1px solid rgba(6, 182, 212, 0.3); }
+    .band-close { background: rgba(245, 158, 11, 0.15); color: var(--signal-amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .band-crit { background: rgba(244, 63, 94, 0.2); color: var(--signal-rose); border: 1px solid var(--signal-rose); }
+
+    /* Action readout and Q-value meters */
+    .hud-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .action-display {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface-elevated);
+      padding: 10px 14px;
+      border-radius: 6px;
+      border-left: 4px solid var(--signal-amber);
+    }
+
+    .action-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .action-caption {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .action-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--signal-amber);
+      font-family: var(--font-mono);
+    }
+
+    .reward-pill {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    .reward-positive {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--signal-emerald);
+      border: 1px solid var(--signal-emerald);
+    }
+
+    .reward-negative {
+      background: rgba(244, 63, 94, 0.2);
+      color: var(--signal-rose);
+      border: 1px solid var(--signal-rose);
+    }
+
+    .reward-zero {
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Q-value distribution bars */
+    .q-bar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .q-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .q-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .q-bar-bg {
+      height: 7px;
+      background: var(--bg-surface-elevated);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .q-bar-fill {
+      height: 100%;
+      background: var(--signal-indigo);
+      width: 0%;
+      transition: width 0.25s ease, background 0.25s ease;
+      border-radius: 4px;
+    }
+
+    .q-bar-fill.selected {
+      background: var(--signal-amber);
+      box-shadow: 0 0 6px var(--signal-amber);
+    }
+
+    .epsilon-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Center column: 4x4 state grid and oscilloscope */
+    .center-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .matrix-panel {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: auto repeat(4, 1fr);
+      grid-gap: 5px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--font-mono);
+    }
+
+    .matrix-header-cell {
+      font-size: 9px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 4px 2px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .matrix-state-cell {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .matrix-state-cell .state-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    .matrix-state-cell .state-qmax {
+      font-size: 8px;
+      color: var(--text-dim);
+      opacity: 0.7;
+    }
+
+    .matrix-state-cell.active-state {
+      background: rgba(6, 182, 212, 0.25);
+      border-color: var(--signal-cyan);
+      box-shadow: 0 0 14px var(--signal-cyan-glow);
+      transform: scale(1.04);
+      z-index: 2;
+    }
+
+    .matrix-state-cell.active-state .state-num {
+      color: #ffffff;
+    }
+
+    .matrix-state-cell.active-state .state-qmax {
+      color: var(--signal-cyan);
+      opacity: 1;
+      font-weight: 700;
+    }
+
+    /* Rolling telemetry oscilloscope */
+    .chart-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-container {
+      flex: 1;
+      position: relative;
+      background: var(--bg-base);
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      margin: 10px;
+      overflow: hidden;
+    }
+
+    canvas#oscilloscopeCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 6px 14px 10px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    /* Right column: serial log stream */
+    .terminal-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .terminal-box {
+      flex: 1;
+      background: #06080d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #cbd5e1;
+    }
+
+    .terminal-line {
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .terminal-time {
+      color: var(--text-dim);
+      margin-right: 6px;
+    }
+
+    .terminal-tag-telemetry {
+      color: var(--signal-cyan);
+      font-weight: 600;
+    }
+
+    .terminal-tag-system {
+      color: var(--signal-amber);
+      font-weight: 600;
+    }
+
+    .terminal-tag-err {
+      color: var(--signal-rose);
+      font-weight: 600;
+    }
+
+    /* Bottom bar: timeline scrubber and buffer controls */
+    footer {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      padding: 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .timeline-bar-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .timeline-slider-container {
+      flex: 1;
+      position: relative;
+      height: 24px;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="range"]#timelineScrubber {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--bg-surface-elevated);
+      outline: none;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+
+    input[type="range"]#timelineScrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--signal-cyan);
+      box-shadow: 0 0 10px var(--signal-cyan);
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]#timelineScrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .timeline-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .snapshot-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid var(--signal-amber);
+      color: var(--signal-amber);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      animation: pulseAlert 1.5s infinite;
+    }
+
+    @keyframes pulseAlert {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .memory-counter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+
+    .memory-counter strong {
+      color: var(--text-main);
+    }
+
+    /* Confirmation modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-prominent);
+      border-radius: 12px;
+      padding: 24px;
+      width: 420px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-card h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+    }
+
+    .modal-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Mode switcher (AI-OAR vs RC Car Coming Soon) */
+    .mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .mode-tab:hover {
+      color: var(--text-main);
+    }
+
+    .mode-tab.active {
+      background: var(--bg-surface-elevated);
+      color: var(--signal-cyan);
+      border-color: var(--border-prominent);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.15);
+    }
+
+    .mode-tab.active-rc {
+      background: var(--bg-surface-elevated);
+      color: var(--signal-amber);
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.15);
+    }
+
+    .soon-pill {
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--signal-amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      letter-spacing: 0.4px;
+    }
+
+    /* RC Car Coming Soon Workspace */
+    .rc-workspace {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-y: auto;
+      background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.06) 0%, rgba(10, 13, 19, 0.95) 70%);
+    }
+
+    .rc-coming-soon-card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-prominent);
+      border-radius: 12px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .rc-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 16px;
+    }
+
+    .rc-header-row h2 {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .rc-header-row p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .rc-preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .rc-preview-box {
+      background: var(--bg-base);
+      border: 1px dashed var(--border-prominent);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .rc-dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 6px;
+    }
+
+    .rc-key {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top status bar and controls -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>AI-OAR Telemetry Console</h1>
+        <span id="brandSubtitle">16-State Q-Learning Obstacle Avoidance Rover</span>
+      </div>
+    </div>
+
+    <div class="mode-switcher" role="tablist" aria-label="Rover Operating Mode">
+      <button class="mode-tab active" id="modeOarBtn" role="tab" aria-selected="true">AI-OAR Mode</button>
+      <button class="mode-tab" id="modeRcBtn" role="tab" aria-selected="false">
+        RC Car (HC-05)
+        <span class="soon-pill">SOON</span>
+      </button>
+    </div>
+
+    <div class="nav-controls">
+      <div class="status-pill">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Disconnected</span>
+      </div>
+
+      <select class="baud-select" id="baudSelect">
+        <option value="9600" selected>9600 Baud (HC-05 / Arduino UART)</option>
+        <option value="115200">115200 Baud</option>
+        <option value="57600">57600 Baud</option>
+        <option value="38400">38400 Baud</option>
+      </select>
+
+      <button class="btn btn-primary" id="connectBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        Connect Serial / BT
+      </button>
+
+      <button class="btn btn-amber" id="simBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        Run Simulator
+      </button>
+
+      <button class="btn" id="pauseBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        Pause Stream
+      </button>
+
+      <button class="btn" id="toggleLogsBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Show Logs
+      </button>
+    </div>
+  </header>
+
+  <!-- Main three-column workspace (AI-OAR Mode) -->
+  <main id="oarWorkspace">
+
+    <!-- Left column: policy HUD, sensor badges, hardware specs, and remote commands -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Policy &amp; Sensor Telemetry</div>
+        <span class="hyst-badge hyst-idle" id="hystBadge">HYST: CLEAR</span>
+      </div>
+      <div class="panel-body">
+
+        <!-- Left / Right ultrasonic readouts -->
+        <div class="sensor-distance-badges" style="margin-top: 0;">
+          <div class="sensor-badge">
+            <span class="sensor-label">Left Eye (u1)</span>
+            <span class="sensor-val" id="leftDistVal">-- cm</span>
+            <span class="sensor-band-tag band-far" id="leftBandTag">Far</span>
+          </div>
+          <div class="sensor-badge">
+            <span class="sensor-label">Right Eye (u2)</span>
+            <span class="sensor-val" id="rightDistVal">-- cm</span>
+            <span class="sensor-band-tag band-far" id="rightBandTag">Far</span>
+          </div>
+        </div>
+
+        <!-- Current action and reward -->
+        <div class="hud-card">
+          <div class="action-display">
+            <div class="action-info">
+              <span class="action-caption">Selected Action</span>
+              <span class="action-name" id="actionName">Forward</span>
+            </div>
+            <div class="reward-pill reward-zero" id="rewardVal">Reward: 0.0</div>
+          </div>
+
+          <!-- Action Q-value bars -->
+          <div class="q-bar-group">
+            <div class="q-item">
+              <div class="q-meta"><span>Act 0: Forward</span><span id="q0Val">0.00</span></div>
+              <div class="q-bar-bg"><div class="q-bar-fill" id="q0Bar"></div></div>
+            </div>
+            <div class="q-item">
+              <div class="q-meta"><span>Act 1: Pivot Right</span><span id="q1Val">0.00</span></div>
+              <div class="q-bar-bg"><div class="q-bar-fill" id="q1Bar"></div></div>
+            </div>
+            <div class="q-item">
+              <div class="q-meta"><span>Act 2: Pivot Left</span><span id="q2Val">0.00</span></div>
+              <div class="q-bar-bg"><div class="q-bar-fill" id="q2Bar"></div></div>
+            </div>
+            <div class="q-item">
+              <div class="q-meta"><span>Act 3: Reverse</span><span id="q3Val">0.00</span></div>
+              <div class="q-bar-bg"><div class="q-bar-fill" id="q3Bar"></div></div>
+            </div>
+          </div>
+
+          <div class="epsilon-meter">
+            <span>Exploration Epsilon (&epsilon;)</span>
+            <strong id="epsilonVal" style="color: var(--signal-cyan);">1.000</strong>
+          </div>
+        </div>
+
+        <!-- Calibrated chassis & sensor geometry -->
+        <div class="hud-card" style="padding: 10px;">
+          <div style="display: flex; justify-content: space-between; font-size: 10px; font-family: var(--font-mono); color: var(--text-dim); text-transform: uppercase;">
+            <span>Chassis &amp; Motion</span>
+            <span style="color: var(--signal-cyan);">27&times;16 cm Twin</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; font-family: var(--font-mono); font-size: 11px;">
+            <div style="background: var(--bg-surface-elevated); padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
+              <span style="color: var(--text-dim); font-size: 9px; display: block;">CRUISE / TURN PWM</span>
+              <strong style="color: var(--text-main);">150</strong> <span style="color: var(--text-dim);">/</span> <strong style="color: var(--signal-amber);">100</strong>
+            </div>
+            <div style="background: var(--bg-surface-elevated); padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
+              <span style="color: var(--text-dim); font-size: 9px; display: block;">MAST Z / TRACK</span>
+              <strong style="color: var(--signal-cyan);">13.35</strong> <span style="color: var(--text-dim);">/</span> <strong style="color: var(--text-main);">15.5cm</strong>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 10px; font-family: var(--font-mono); color: var(--text-dim); margin-top: 4px;">
+            <span>Hyst: <strong style="color: var(--text-main);">250ms</strong></span>
+            <span>Sweep: <strong style="color: var(--text-main);">0-90 / 180-90&deg;</strong></span>
+            <span>Spin R: <strong style="color: var(--text-main);">15.7cm</strong></span>
+          </div>
+        </div>
+
+        <!-- Serial commands -->
+        <div class="hud-card" style="padding: 10px;">
+          <span style="font-size: 10px; font-family: var(--font-mono); color: var(--text-dim); text-transform: uppercase;">Remote Trigger</span>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;">
+            <button class="btn" style="justify-content: center; font-size: 11px;" id="sendSaveCmd">Save Q-Table</button>
+            <button class="btn btn-danger" style="justify-content: center; font-size: 11px;" id="sendWipeCmd">Wipe Q-Table</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Center column: 3D Digital-Twin Viewport + Q-Matrix & Oscilloscope -->
+    <div class="center-column">
+
+      <!-- Interactive 3D Rover Digital Twin -->
+      <div class="panel twin-panel">
+        <div class="panel-header">
+          <div class="panel-title">3D Rover Digital Twin &amp; CAD Inspection</div>
+          <div class="twin-controls">
+            <span style="font-family: var(--font-mono); font-size: 10px; color: var(--signal-amber); margin-right: 4px;" id="roverActionTag">ACTION: IDLE</span>
+            <button class="cam-btn active" id="camFreeBtn">Free</button>
+            <button class="cam-btn" id="camIsoBtn">3D Iso</button>
+            <button class="cam-btn" id="camTopBtn">Top</button>
+            <button class="cam-btn" id="camFrontBtn">Front</button>
+            <button class="cam-btn" id="dimToggleBtn">Dimensions</button>
+            <button class="cam-btn" id="camOrbitBtn">Auto-Orbit</button>
+            <button class="cam-btn" id="camResetBtn">Reset</button>
+          </div>
+        </div>
+        <div class="panel-body" style="padding: 10px;">
+          <div class="radar-canvas-container" id="twinViewport">
+            <canvas id="radarCanvas"></canvas>
+            <div class="dim-legend-card" id="dimLegendCard">
+              <div style="color: var(--text-main); font-weight: 700; margin-bottom: 2px;">HARDWARE CAD SPECS (CM)</div>
+              <div>Body: <strong>27.0L &times; 16.0W &times; 4.65H</strong> (Deck 14.0W)</div>
+              <div>Wheels: <strong>11.1</strong> wheelbase &bull; <strong>15.5</strong> track &bull; <strong>2.0</strong> clr</div>
+              <div>Decks: <strong>2.8</strong> outer span &bull; Mast <strong>+8.7</strong> (Z=<strong>13.35</strong>)</div>
+              <div>Sensors: E-E <strong>6.7</strong> &bull; E-T <strong>2.8</strong> &bull; L/R Edge <strong>4.0 / 3.3</strong></div>
+              <div>Cross: R.Echo-L.Trig <strong>4.2</strong> &bull; R.Trig-L.Echo <strong>9.3</strong> &bull; Servo <strong>5.5 / 7.9</strong></div>
+            </div>
+            <div class="twin-overlay-bottom">
+              <span class="twin-chip">1:1 Hardware Twin &bull; Spin R=15.69cm &bull; Mast Z=13.35cm</span>
+              <span class="twin-chip">Left-Drag: Free Orbit &bull; Right/Shift-Drag: Pan &bull; Wheel: Zoom &bull; DblClick: Reset</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom center row: 16-state matrix + oscilloscope -->
+      <div class="center-bottom-row">
+        <!-- 4x4 discrete state grid -->
+        <div class="panel matrix-panel">
+          <div class="panel-header">
+            <div class="panel-title">16-State Q-Matrix</div>
+            <span style="font-family: var(--font-mono); font-size: 10px; color: var(--signal-cyan);" id="stateIndexLabel">STATE: --</span>
+          </div>
+          <div class="panel-body" style="padding: 8px;">
+            <div class="matrix-grid" id="matrixGrid">
+              <!-- Populated on startup by buildMatrixGrid() -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Multi-trace oscilloscope -->
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <div class="panel-title">Live Oscilloscope</div>
+            <div class="chart-legend" style="padding: 0; gap: 10px;">
+              <div class="legend-item"><div class="legend-line" style="background: var(--signal-cyan);"></div>L</div>
+              <div class="legend-item"><div class="legend-line" style="background: var(--signal-indigo);"></div>R</div>
+              <div class="legend-item"><div class="legend-line" style="background: var(--signal-amber);"></div>Rwd</div>
+            </div>
+          </div>
+          <div class="chart-container" style="margin: 8px;">
+            <canvas id="oscilloscopeCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right column: raw serial log (toggled via Show Logs) -->
+    <div class="panel terminal-panel" id="logsPanel" style="display: none;">
+      <div class="panel-header">
+        <div class="panel-title">Raw Telemetry Stream</div>
+        <button class="btn" style="padding: 2px 8px; font-size: 10px;" id="clearTerminalBtn">Clear</button>
+      </div>
+      <div class="panel-body" style="padding: 8px;">
+        <div class="terminal-box" id="terminalBox">
+          <div class="terminal-line"><span class="terminal-time">[INIT]</span> Telemetry system initialized. Awaiting connection or simulation.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RC Car Manual Control Workspace (Coming Soon) -->
+  <section class="rc-workspace" id="rcWorkspace" style="display: none;">
+    <div class="rc-coming-soon-card">
+      <div class="rc-header-row">
+        <div>
+          <h2>RC Car Manual Control (HC-05)</h2>
+          <p>Direct Bluetooth SPP manual driving mode using the shared HC-05 connection above is under development. Directional teleop, PWM throttle control, and emergency brake commands will appear here once firmware RC mode is added.</p>
+        </div>
+        <span class="soon-pill" style="font-size: 11px; padding: 4px 10px;">COMING SOON</span>
+      </div>
+
+      <div class="rc-preview-grid" aria-hidden="true">
+        <div class="rc-preview-box">
+          <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); text-transform: uppercase;">Planned Drive Pad (WASD / Touch)</span>
+          <div class="rc-dpad">
+            <div></div><div class="rc-key">FWD</div><div></div>
+            <div class="rc-key">LEFT</div><div class="rc-key" style="color: var(--signal-rose);">STOP</div><div class="rc-key">RIGHT</div>
+            <div></div><div class="rc-key">REV</div><div></div>
+          </div>
+        </div>
+        <div class="rc-preview-box">
+          <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); text-transform: uppercase;">Planned HC-05 Link &amp; Throttle</span>
+          <div style="width: 100%; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between;"><span>Protocol:</span><strong style="color: var(--text-main);">HC-05 UART (9600)</strong></div>
+            <div style="display: flex; justify-content: space-between;"><span>PWM Range:</span><strong style="color: var(--text-main);">0 - 255</strong></div>
+            <div style="display: flex; justify-content: space-between;"><span>Safety Failsafe:</span><strong style="color: var(--signal-amber);">Auto-Stop Timeout</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
+        <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-dim);">Use the top bar to connect HC-05 anytime, or return to autonomous Q-learning.</span>
+        <button class="btn btn-primary" id="backToOarBtn">Open AI-OAR Mode</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom bar: timeline scrubber and export controls -->
+  <footer id="oarFooter">
+    <div class="timeline-bar-wrapper">
+      <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-dim);" id="timeStartLabel">00:00.0</span>
+      <div class="timeline-slider-container">
+        <input type="range" id="timelineScrubber" min="0" max="0" value="0">
+      </div>
+      <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-dim);" id="timeEndLabel">00:00.0</span>
+
+      <button class="btn btn-amber" id="resumeLiveBtn" style="display: none; padding: 4px 10px;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Return to Live
+      </button>
+    </div>
+
+    <div class="timeline-meta-bar">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div class="snapshot-badge" id="snapshotBadge">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="snapshotText">HISTORICAL SNAPSHOT AT T+00:00.0</span>
+        </div>
+        <div class="memory-counter">
+          <span>Captured: <strong id="frameCount">0</strong> frames</span>
+          <span>&bull;</span>
+          <span>Buffer: <strong id="bufferSize">0 KB</strong></span>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button class="btn" id="exportBtn" style="padding: 4px 10px; font-size: 11px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
+
+        <button class="btn btn-danger" id="purgeBtn" style="padding: 4px 10px; font-size: 11px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Purge / Clear Data
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Purge confirmation modal -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal-card">
+      <h2>Purge Recorded Telemetry?</h2>
+      <p>This action will permanently delete all buffered frames from browser memory and reset the oscilloscope and timeline scrubber to zero. This keeps browser memory lightweight.</p>
+      <div class="modal-actions">
+        <button class="btn" id="cancelPurgeBtn">Cancel</button>
+        <button class="btn btn-danger" id="confirmPurgeBtn">Yes, Delete All Data</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Configuration matching the rover's firmware state space and timing
+    const actionNames = ["Forward", "Pivot Right", "Pivot Left", "Reverse"];
+    const bandNames = ["Far", "Medium", "Close", "Critical"];
+    const bandClasses = ["band-far", "band-med", "band-close", "band-crit"];
+    const bandHeaders = ["Far (>110)", "Med (66-110)", "Close (36-65)", "Crit (<=35)"];
+
+    const maxRangeCm = 400;
+    const hysteresisHoldMs = 250; // Strictly < simulatorTickMs (350ms) so transitions register within 1 action tick
+    const oscilloscopeWindowSize = 100;
+    const simulatorTickMs = 350; // Matches Arduino actionDur
+    const terminalMaxLines = 250;
+    const bytesPerFrameEstimate = 96;
+
+    const distanceThresholds = [
+      { distanceCm: 35, label: "35cm CRIT", strokeColor: "rgba(251, 113, 133, 0.48)", oscStrokeColor: "rgba(251, 113, 133, 0.42)", textColor: "#fb7185", showInOsc: true },
+      { distanceCm: 65, label: "65cm CLOSE", strokeColor: "rgba(245, 158, 11, 0.44)", oscStrokeColor: "rgba(245, 158, 11, 0.36)", textColor: "#f59e0b", showInOsc: true },
+      { distanceCm: 110, label: "110cm MED", strokeColor: "rgba(45, 212, 191, 0.36)", oscStrokeColor: "rgba(45, 212, 191, 0.3)", textColor: "#2dd4bf", showInOsc: true },
+      { distanceCm: 400, label: "400cm FAR", strokeColor: "rgba(48, 62, 82, 0.4)", oscStrokeColor: "rgba(48, 62, 82, 0.4)", textColor: "#64748b", showInOsc: false }
+    ];
+
+    // Standard Bluetooth Classic Serial Port Profile (SPP) UUID used by HC-05
+    const hc05SppUuid = "00001101-0000-1000-8000-00805f9b34fb";
+    const simStorageKey = "ai_oar_sim_qtable_v3";
+
+    // Runtime state
+    let telemetryBuffer = [];
+    let isLive = true;
+    let isPaused = false;
+    let inspectingIndex = -1;
+    let sessionStartTime = null;
+
+    let serialPort = null;
+    let serialReader = null;
+    let serialReadableClosed = null;
+    let isConnected = false;
+    let isConnecting = false;
+    let isDisconnecting = false;
+    let connectedBaudRate = 9600;
+    let isSimulating = false;
+    let isLogsVisible = false;
+    let simulatorTimerId = null;
+    let simState = null;
+
+    let lastFrame = {
+      timestamp: Date.now(),
+      distLeft: 120,
+      distRight: 120,
+      state: 0,
+      action: 0,
+      reward: 0,
+      epsilon: 1.0,
+      qValues: [0, 0, 0, 0]
+    };
+
+    // Cached DOM elements and canvas contexts
+    const twinViewport = document.getElementById("twinViewport");
+    const radarCanvas = document.getElementById("radarCanvas");
+    const radarCtx = radarCanvas.getContext("2d");
+    const oscilloscopeCanvas = document.getElementById("oscilloscopeCanvas");
+    const oscilloscopeCtx = oscilloscopeCanvas.getContext("2d");
+    const camFreeBtn = document.getElementById("camFreeBtn");
+    const camIsoBtn = document.getElementById("camIsoBtn");
+    const camTopBtn = document.getElementById("camTopBtn");
+    const camFrontBtn = document.getElementById("camFrontBtn");
+    const dimToggleBtn = document.getElementById("dimToggleBtn");
+    const camOrbitBtn = document.getElementById("camOrbitBtn");
+    const camResetBtn = document.getElementById("camResetBtn");
+    const dimLegendCard = document.getElementById("dimLegendCard");
+    const toggleLogsBtn = document.getElementById("toggleLogsBtn");
+    const logsPanel = document.getElementById("logsPanel");
+
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const connectBtn = document.getElementById("connectBtn");
+    const simBtn = document.getElementById("simBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const baudSelect = document.getElementById("baudSelect");
+    const modeOarBtn = document.getElementById("modeOarBtn");
+    const modeRcBtn = document.getElementById("modeRcBtn");
+    const backToOarBtn = document.getElementById("backToOarBtn");
+    const oarWorkspace = document.getElementById("oarWorkspace");
+    const rcWorkspace = document.getElementById("rcWorkspace");
+    const oarFooter = document.getElementById("oarFooter");
+    const brandSubtitle = document.getElementById("brandSubtitle");
+
+    const leftDistVal = document.getElementById("leftDistVal");
+    const rightDistVal = document.getElementById("rightDistVal");
+    const leftBandTag = document.getElementById("leftBandTag");
+    const rightBandTag = document.getElementById("rightBandTag");
+    const roverActionTag = document.getElementById("roverActionTag");
+    const hystBadge = document.getElementById("hystBadge");
+
+    const actionName = document.getElementById("actionName");
+    const rewardVal = document.getElementById("rewardVal");
+    const epsilonVal = document.getElementById("epsilonVal");
+    const stateIndexLabel = document.getElementById("stateIndexLabel");
+    const matrixGrid = document.getElementById("matrixGrid");
+
+    const qBars = [
+      document.getElementById("q0Bar"),
+      document.getElementById("q1Bar"),
+      document.getElementById("q2Bar"),
+      document.getElementById("q3Bar")
+    ];
+    const qTexts = [
+      document.getElementById("q0Val"),
+      document.getElementById("q1Val"),
+      document.getElementById("q2Val"),
+      document.getElementById("q3Val")
+    ];
+
+    const terminalBox = document.getElementById("terminalBox");
+    const clearTerminalBtn = document.getElementById("clearTerminalBtn");
+    const sendSaveCmd = document.getElementById("sendSaveCmd");
+    const sendWipeCmd = document.getElementById("sendWipeCmd");
+
+    const timelineScrubber = document.getElementById("timelineScrubber");
+    const resumeLiveBtn = document.getElementById("resumeLiveBtn");
+    const snapshotBadge = document.getElementById("snapshotBadge");
+    const snapshotText = document.getElementById("snapshotText");
+    const timeStartLabel = document.getElementById("timeStartLabel");
+    const timeEndLabel = document.getElementById("timeEndLabel");
+    const frameCount = document.getElementById("frameCount");
+    const bufferSize = document.getElementById("bufferSize");
+
+    const purgeBtn = document.getElementById("purgeBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const confirmModal = document.getElementById("confirmModal");
+    const cancelPurgeBtn = document.getElementById("cancelPurgeBtn");
+    const confirmPurgeBtn = document.getElementById("confirmPurgeBtn");
+
+    // Matrix and canvas initialization
+
+    function buildMatrixGrid() {
+      matrixGrid.innerHTML = "";
+
+      const corner = document.createElement("div");
+      corner.className = "matrix-header-cell";
+      corner.textContent = "L \\ R";
+      matrixGrid.appendChild(corner);
+
+      for (let rightIdx = 0; rightIdx < 4; rightIdx++) {
+        const colHeader = document.createElement("div");
+        colHeader.className = "matrix-header-cell";
+        colHeader.textContent = `R: ${bandHeaders[rightIdx]}`;
+        matrixGrid.appendChild(colHeader);
+      }
+
+      for (let leftIdx = 0; leftIdx < 4; leftIdx++) {
+        const rowHeader = document.createElement("div");
+        rowHeader.className = "matrix-header-cell";
+        rowHeader.textContent = `L: ${bandHeaders[leftIdx]}`;
+        matrixGrid.appendChild(rowHeader);
+
+        for (let rightIdx = 0; rightIdx < 4; rightIdx++) {
+          const stateIndex = leftIdx * 4 + rightIdx;
+          const cell = document.createElement("div");
+          cell.className = "matrix-state-cell";
+          cell.id = `stateCell${stateIndex}`;
+          cell.innerHTML = `
+            <span class="state-num">S${stateIndex}</span>
+            <span class="state-qmax" id="qMax${stateIndex}">Q: 0.0</span>
+          `;
+          matrixGrid.appendChild(cell);
+        }
+      }
+    }
+
+    function resizeCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      radarCanvas.width = (radarCanvas.clientWidth * dpr) || 300;
+      radarCanvas.height = (radarCanvas.clientHeight * dpr) || 180;
+
+      oscilloscopeCanvas.width = (oscilloscopeCanvas.clientWidth * dpr) || 600;
+      oscilloscopeCanvas.height = (oscilloscopeCanvas.clientHeight * dpr) || 240;
+
+      drawRadar(lastFrame);
+      drawOscilloscope();
+    }
+
+    // Telemetry parsing and terminal output
+
+    function parseTelemetryLine(rawLine) {
+      const line = rawLine.trim();
+      if (!line) return;
+
+      const now = Date.now();
+      if (!sessionStartTime) {
+        sessionStartTime = now;
+      }
+      const elapsedMs = now - sessionStartTime;
+
+      if (!line.startsWith("TELEMETRY,")) {
+        appendTerminal(line, "system");
+        return;
+      }
+
+      const parts = line.split(",");
+      if (parts.length >= 11) {
+        const frame = {
+          id: telemetryBuffer.length,
+          timestamp: now,
+          elapsedMs: elapsedMs,
+          distLeft: parseInt(parts[1], 10) || 0,
+          distRight: parseInt(parts[2], 10) || 0,
+          state: parseInt(parts[3], 10) || 0,
+          action: parseInt(parts[4], 10) || 0,
+          reward: parseFloat(parts[5]) || 0,
+          epsilon: parseFloat(parts[6]) || 0,
+          qValues: [
+            parseFloat(parts[7]) || 0,
+            parseFloat(parts[8]) || 0,
+            parseFloat(parts[9]) || 0,
+            parseFloat(parts[10]) || 0
+          ]
+        };
+
+        if (!isPaused) {
+          telemetryBuffer.push(frame);
+          updateBufferMetrics();
+
+          if (isLive) {
+            renderFrame(frame);
+            lastFrame = frame;
+          }
+        }
+      }
+
+      appendTerminal(line, "telemetry");
+    }
+
+    function appendTerminal(message, type) {
+      const lineEl = document.createElement("div");
+      lineEl.className = "terminal-line";
+
+      const timeStr = new Date().toLocaleTimeString("en-US", { hour12: false });
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "terminal-time";
+      timeSpan.textContent = `[${timeStr}]`;
+
+      const textSpan = document.createElement("span");
+      if (type === "telemetry") {
+        textSpan.className = "terminal-tag-telemetry";
+      } else if (type === "system") {
+        textSpan.className = "terminal-tag-system";
+      } else if (type === "err") {
+        textSpan.className = "terminal-tag-err";
+      }
+      textSpan.textContent = message;
+
+      lineEl.appendChild(timeSpan);
+      lineEl.appendChild(textSpan);
+      terminalBox.appendChild(lineEl);
+
+      // Keep the terminal DOM bounded so long sessions stay responsive
+      if (terminalBox.childNodes.length > terminalMaxLines) {
+        terminalBox.removeChild(terminalBox.firstChild);
+      }
+      terminalBox.scrollTop = terminalBox.scrollHeight;
+    }
+
+    // HUD and canvas rendering
+
+    function updateHysteresisBadge(leftBand, rightBand) {
+      if (!hystBadge) return;
+
+      if (leftBand >= 2 || rightBand >= 2) {
+        hystBadge.textContent = `HYST: LOCKED (${hysteresisHoldMs}ms)`;
+        hystBadge.className = "hyst-badge hyst-active";
+      } else {
+        hystBadge.textContent = "HYST: CLEAR";
+        hystBadge.className = "hyst-badge hyst-idle";
+      }
+    }
+
+    function renderFrame(frame) {
+      leftDistVal.textContent = `${frame.distLeft} cm`;
+      rightDistVal.textContent = `${frame.distRight} cm`;
+
+      const leftBand = Math.floor(frame.state / 4);
+      const rightBand = frame.state % 4;
+
+      leftBandTag.textContent = bandNames[leftBand];
+      leftBandTag.className = `sensor-band-tag ${bandClasses[leftBand]}`;
+
+      rightBandTag.textContent = bandNames[rightBand];
+      rightBandTag.className = `sensor-band-tag ${bandClasses[rightBand]}`;
+
+      const selectedAction = actionNames[frame.action] || "Idle";
+      actionName.textContent = selectedAction;
+      roverActionTag.textContent = `ACTION: ${selectedAction.toUpperCase()}`;
+
+      const reward = frame.reward;
+      rewardVal.textContent = `Reward: ${reward > 0 ? "+" : ""}${reward.toFixed(1)}`;
+      if (reward > 0) {
+        rewardVal.className = "reward-pill reward-positive";
+      } else if (reward < 0) {
+        rewardVal.className = "reward-pill reward-negative";
+      } else {
+        rewardVal.className = "reward-pill reward-zero";
+      }
+
+      epsilonVal.textContent = frame.epsilon.toFixed(3);
+
+      const maxQ = Math.max(...frame.qValues, 1.0);
+      const minQ = Math.min(...frame.qValues, 0.0);
+      const qRange = Math.max(maxQ - minQ, 1.0);
+
+      frame.qValues.forEach((qVal, index) => {
+        qTexts[index].textContent = qVal.toFixed(2);
+        const normalizedPct = Math.max(0, Math.min(100, ((qVal - minQ) / qRange) * 100));
+        qBars[index].style.width = `${normalizedPct}%`;
+        qBars[index].classList.toggle("selected", index === frame.action);
+      });
+
+      stateIndexLabel.textContent = `STATE: S${frame.state} (${bandNames[leftBand]} / ${bandNames[rightBand]})`;
+      document.querySelectorAll(".matrix-state-cell").forEach((cell) => {
+        cell.classList.remove("active-state");
+      });
+
+      const activeCell = document.getElementById(`stateCell${frame.state}`);
+      if (activeCell) {
+        activeCell.classList.add("active-state");
+        const bestQ = Math.max(...frame.qValues);
+        const qMaxSpan = document.getElementById(`qMax${frame.state}`);
+        if (qMaxSpan) {
+          qMaxSpan.textContent = `Q: ${bestQ.toFixed(1)}`;
+        }
+      }
+
+      updateHysteresisBadge(leftBand, rightBand);
+      drawRadar(frame);
+    }
+
+    // 1:1 Hardware 3D Digital Twin Renderer (all dimensions in cm from car_dimensions.md)
+    const roverSpecs = {
+      lengthCm: 27.0,
+      wheelExteriorWidthCm: 16.0,
+      deckWidthCm: 14.0,          // 4.0 + 6.7 + 3.3 cm
+      lowerDeckBottomCm: 2.0,
+      deckThicknessCm: 0.35,
+      upperDeckTopCm: 4.65,       // max car height
+      wheelbaseCm: 11.1,
+      trackCenterCm: 15.5,
+      wheelRadiusCm: 3.1,
+      wheelWidthCm: 0.9,
+      spinRadiusCm: 15.69,        // hypot(27, 16) / 2
+      leftEchoXCm: -3.0,          // -7.0 + 4.0 cm
+      rightEchoXCm: 3.7,          // +7.0 - 3.3 cm (6.7 cm center-to-center)
+      echoTrigSepCm: 2.8,
+      servoWidthCm: 1.2,          // (7.9 - 5.5) / 2
+      sensorZCm: 10.0,
+      sensorYCm: 13.35            // 4.65 + 8.7 cm above tabletop
+    };
+
+    const cam3d = {
+      yaw: -0.62,
+      pitch: 0.46,
+      zoom: 1.0,
+      panX: 0,
+      panY: 4.0,
+      panZ: 0,
+      autoOrbit: false,
+      showDimensions: false,
+      dragging: false,
+      dragMode: "orbit",
+      lastX: 0,
+      lastY: 0,
+      preset: "free"
+    };
+
+    const animState3d = {
+      wheelPhaseL: 0,
+      wheelPhaseR: 0,
+      lastTimeMs: 0
+    };
+
+    function updateCameraButtons() {
+      camFreeBtn.classList.toggle("active", cam3d.preset === "free");
+      camIsoBtn.classList.toggle("active", cam3d.preset === "iso");
+      camTopBtn.classList.toggle("active", cam3d.preset === "top");
+      camFrontBtn.classList.toggle("active", cam3d.preset === "front");
+    }
+
+    function setCameraPreset(preset) {
+      cam3d.preset = preset;
+      if (preset === "iso") {
+        cam3d.yaw = -0.62;
+        cam3d.pitch = 0.46;
+        cam3d.zoom = 1.0;
+        cam3d.panX = 0; cam3d.panY = 4.0; cam3d.panZ = 0;
+      } else if (preset === "top") {
+        cam3d.yaw = 0.0;
+        cam3d.pitch = 1.5;
+        cam3d.zoom = 0.85;
+        cam3d.panX = 0; cam3d.panY = 4.0; cam3d.panZ = 0;
+      } else if (preset === "front") {
+        cam3d.yaw = 0.0;
+        cam3d.pitch = 0.18;
+        cam3d.zoom = 1.2;
+        cam3d.panX = 0; cam3d.panY = 5.5; cam3d.panZ = 0;
+      } else if (preset === "free") {
+        cam3d.preset = "free";
+      }
+      updateCameraButtons();
+      drawRadar(lastFrame);
+    }
+
+    function resetFreeCamera() {
+      cam3d.yaw = -0.62;
+      cam3d.pitch = 0.46;
+      cam3d.zoom = cam3d.showDimensions ? 1.85 : 1.0;
+      cam3d.panX = 0;
+      cam3d.panY = cam3d.showDimensions ? 6.0 : 4.0;
+      cam3d.panZ = 0;
+      cam3d.preset = "free";
+      updateCameraButtons();
+      drawRadar(lastFrame);
+    }
+
+    function toggleDimensionView() {
+      cam3d.showDimensions = !cam3d.showDimensions;
+      dimToggleBtn.classList.toggle("dim-active", cam3d.showDimensions);
+      dimLegendCard.style.display = cam3d.showDimensions ? "flex" : "none";
+      if (cam3d.showDimensions && cam3d.zoom < 1.5) {
+        cam3d.zoom = 1.85;
+        cam3d.panY = 6.0;
+      } else if (!cam3d.showDimensions && cam3d.zoom > 1.5 && cam3d.preset === "free") {
+        cam3d.zoom = 1.0;
+        cam3d.panY = 4.0;
+      }
+      drawRadar(lastFrame);
+    }
+
+    function shadeHexColor(rgb, lightFactor) {
+      const f = Math.max(0.28, Math.min(1.25, lightFactor));
+      const r = Math.min(255, Math.round(rgb[0] * f));
+      const g = Math.min(255, Math.round(rgb[1] * f));
+      const b = Math.min(255, Math.round(rgb[2] * f));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function project3d(x, y, z, cx, cy, cosY, sinY, cosP, sinP, camDist, fov) {
+      // Shift by Free View pan target, then yaw around Y and pitch around X
+      const px = x - cam3d.panX;
+      const py = y - cam3d.panY;
+      const pz = z - cam3d.panZ;
+      const rx = px * cosY - pz * sinY;
+      const rz = px * sinY + pz * cosY;
+      const ry = py * cosP - rz * sinP;
+      const tz = py * sinP + rz * cosP + camDist;
+      if (tz <= 4) return null;
+      const scale = fov / tz;
+      return { x: cx + rx * scale, y: cy - ry * scale, z: tz, scale };
+    }
+
+    function drawDimensionCallout3d(ctx, proj, a, b, label, color = "#38bdf8", tickDir = [0, 1, 0]) {
+      const pa = proj(a[0], a[1], a[2]);
+      const pb = proj(b[0], b[1], b[2]);
+      if (!pa || !pb) return;
+
+      const t = 1.1;
+      const ta1 = proj(a[0] - tickDir[0] * t, a[1] - tickDir[1] * t, a[2] - tickDir[2] * t);
+      const ta2 = proj(a[0] + tickDir[0] * t, a[1] + tickDir[1] * t, a[2] + tickDir[2] * t);
+      const tb1 = proj(b[0] - tickDir[0] * t, b[1] - tickDir[1] * t, b[2] - tickDir[2] * t);
+      const tb2 = proj(b[0] + tickDir[0] * t, b[1] + tickDir[1] * t, b[2] + tickDir[2] * t);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      if (ta1 && ta2) { ctx.moveTo(ta1.x, ta1.y); ctx.lineTo(ta2.x, ta2.y); }
+      if (tb1 && tb2) { ctx.moveTo(tb1.x, tb1.y); ctx.lineTo(tb2.x, tb2.y); }
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(pa.x, pa.y, 2.3, 0, Math.PI * 2);
+      ctx.arc(pb.x, pb.y, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      const mx = (pa.x + pb.x) * 0.5;
+      const my = (pa.y + pb.y) * 0.5;
+      ctx.font = "bold 9px 'JetBrains Mono', monospace";
+      const textW = ctx.measureText ? ctx.measureText(label).width : label.length * 5.5;
+      ctx.fillStyle = "rgba(7, 9, 11, 0.88)";
+      ctx.fillRect(mx - textW * 0.5 - 3, my - 7, textW + 6, 12);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(mx - textW * 0.5 - 3, my - 7, textW + 6, 12);
+      ctx.fillStyle = color;
+      ctx.fillText(label, mx - textW * 0.5, my + 2);
+    }
+
+    function pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, x0, x1, y0, y1, z0, z1, baseRgb, strokeColor, rotY = 0, pivotX = 0, pivotZ = 0) {
+      const cr = Math.cos(rotY);
+      const sr = Math.sin(rotY);
+      const tx = (px, pz) => {
+        if (rotY === 0) return [px, pz];
+        const dx = px - pivotX;
+        const dz = pz - pivotZ;
+        return [pivotX + dx * cr - dz * sr, pivotZ + dx * sr + dz * cr];
+      };
+      const rawVerts = [
+        [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+        [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]
+      ];
+      const pts = rawVerts.map(([vx, vy, vz]) => {
+        const [rx, rz] = tx(vx, vz);
+        return project3d(rx, vy, rz, cx, cy, cosY, sinY, cosP, sinP, camDist, fov);
+      });
+      if (pts.some((p) => !p)) return;
+
+      const quadDefs = [
+        { idx: [3, 2, 6, 7], n: [0, 1, 0] },   // top
+        { idx: [0, 1, 5, 4], n: [0, -1, 0] },  // bottom
+        { idx: [4, 5, 6, 7], n: [0, 0, 1] },   // front (+Z)
+        { idx: [1, 0, 3, 2], n: [0, 0, -1] },  // back (-Z)
+        { idx: [1, 2, 6, 5], n: [1, 0, 0] },   // right (+X)
+        { idx: [0, 4, 7, 3], n: [-1, 0, 0] }   // left (-X)
+      ];
+      const lx = -0.38, ly = 0.86, lz = 0.34;
+      quadDefs.forEach((q) => {
+        const [nx, nz] = rotY === 0 ? [q.n[0], q.n[2]] : [q.n[0] * cr - q.n[2] * sr, q.n[0] * sr + q.n[2] * cr];
+        const ny = q.n[1];
+        const dot = nx * lx + ny * ly + nz * lz;
+        const shade = 0.62 + 0.42 * dot;
+        const poly = q.idx.map((k) => pts[k]);
+        const depth = (poly[0].z + poly[1].z + poly[2].z + poly[3].z) * 0.25;
+        faces.push({
+          depth,
+          poly,
+          fill: shadeHexColor(baseRgb, shade),
+          stroke: strokeColor
+        });
+      });
+    }
+
+    function pushCylinderFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, xCenter, yCenter, zCenter, radius, width, segments, baseRgb, strokeColor, spinPhase) {
+      const halfW = width * 0.5;
+      const ringL = [];
+      const ringR = [];
+      for (let i = 0; i < segments; i++) {
+        const a = (i / segments) * Math.PI * 2 + spinPhase;
+        const py = yCenter + Math.sin(a) * radius;
+        const pz = zCenter + Math.cos(a) * radius;
+        ringL.push(project3d(xCenter - halfW, py, pz, cx, cy, cosY, sinY, cosP, sinP, camDist, fov));
+        ringR.push(project3d(xCenter + halfW, py, pz, cx, cy, cosY, sinY, cosP, sinP, camDist, fov));
+      }
+      if (ringL.some((p) => !p) || ringR.some((p) => !p)) return;
+
+      for (let i = 0; i < segments; i++) {
+        const j = (i + 1) % segments;
+        const poly = [ringL[i], ringR[i], ringR[j], ringL[j]];
+        const midA = ((i + 0.5) / segments) * Math.PI * 2 + spinPhase;
+        const shade = 0.55 + 0.4 * Math.sin(midA);
+        faces.push({
+          depth: (poly[0].z + poly[1].z + poly[2].z + poly[3].z) * 0.25,
+          poly,
+          fill: shadeHexColor(baseRgb, shade),
+          stroke: strokeColor
+        });
+      }
+      // Side hub caps
+      const depthL = ringL.reduce((s, p) => s + p.z, 0) / segments;
+      const depthR = ringR.reduce((s, p) => s + p.z, 0) / segments;
+      faces.push({ depth: depthL, poly: ringL, fill: shadeHexColor(baseRgb, 0.72), stroke: strokeColor });
+      faces.push({ depth: depthR, poly: ringR, fill: shadeHexColor(baseRgb, 0.85), stroke: strokeColor });
+    }
+
+    function drawRadar(frame, nowMs = performance.now()) {
+      if (!frame) return;
+
+      const width = radarCanvas.width;
+      const height = radarCanvas.height;
+      if (width < 10 || height < 10) return;
+
+      const ctx = radarCtx;
+      ctx.clearRect(0, 0, width, height);
+
+      const cx = width * 0.5;
+      const cy = height * 0.56;
+      const fov = Math.min(width, height) * 1.18;
+      const camDist = 115 / cam3d.zoom;
+
+      const cosY = Math.cos(cam3d.yaw);
+      const sinY = Math.sin(cam3d.yaw);
+      const cosP = Math.cos(cam3d.pitch);
+      const sinP = Math.sin(cam3d.pitch);
+      const proj = (x, y, z) => project3d(x, y, z, cx, cy, cosY, sinY, cosP, sinP, camDist, fov);
+
+      ctx.save();
+
+      // 1. Ground perspective grid (20cm spacing)
+      ctx.lineWidth = 1;
+      for (let g = -120; g <= 120; g += 20) {
+        const isAxis = g === 0;
+        ctx.strokeStyle = isAxis ? "rgba(56, 189, 248, 0.18)" : "rgba(48, 65, 92, 0.26)";
+        const a = proj(g, 0, -80);
+        const b = proj(g, 0, 140);
+        if (a && b) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+        const c = proj(-120, 0, g + 20);
+        const d = proj(120, 0, g + 20);
+        if (c && d) {
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(d.x, d.y);
+          ctx.stroke();
+        }
+      }
+
+      // 2. Ground range arcs (35cm Crit, 65cm Close, 110cm Med) & 15.69cm spin radius
+      const spinPts = [];
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const p = proj(Math.sin(a) * roverSpecs.spinRadiusCm, 0.1, Math.cos(a) * roverSpecs.spinRadiusCm);
+        if (p) spinPts.push(p);
+      }
+      if (spinPts.length > 2) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        spinPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      distanceThresholds.forEach((th) => {
+        if (!th.showInOsc) return;
+        ctx.strokeStyle = th.strokeColor;
+        ctx.lineWidth = th.distanceCm === 35 ? 1.8 : 1.1;
+        ctx.beginPath();
+        let started = false;
+        let labelPt = null;
+        for (let deg = -90; deg <= 90; deg += 5) {
+          const rad = (deg * Math.PI) / 180;
+          const pt = proj(Math.sin(rad) * th.distanceCm, 0.1, Math.cos(rad) * th.distanceCm);
+          if (!pt) continue;
+          if (!started) {
+            ctx.moveTo(pt.x, pt.y);
+            started = true;
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+          if (deg === 25) labelPt = pt;
+        }
+        ctx.stroke();
+        if (labelPt) {
+          ctx.fillStyle = th.textColor;
+          ctx.font = "9px 'JetBrains Mono', monospace";
+          ctx.fillText(th.label, labelPt.x + 4, labelPt.y - 2);
+        }
+      });
+
+      // 30-degree zone divider rays for Left (0..90 deg) and Right (180..90 deg) quadrants
+      [-90, -60, -30, 0, 30, 60, 90].forEach((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        const p0 = proj(0, 0.12, roverSpecs.sensorZCm);
+        const p1 = proj(Math.sin(rad) * 110, 0.12, roverSpecs.sensorZCm + Math.cos(rad) * 110);
+        if (p0 && p1) {
+          ctx.strokeStyle = deg === 0 ? "rgba(245, 158, 11, 0.28)" : "rgba(45, 212, 191, 0.16)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // 3. Soft chassis ground shadow (27x16 cm)
+      const shadowCorners = [
+        proj(-8.2, 0.05, -13.8),
+        proj(8.2, 0.05, -13.8),
+        proj(8.2, 0.05, 13.8),
+        proj(-8.2, 0.05, 13.8)
+      ];
+      if (shadowCorners.every(Boolean)) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+        ctx.beginPath();
+        shadowCorners.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 4. Build Z-sorted 3D rover + obstacles + volumetric beams
+      const faces = [];
+      const halfL = roverSpecs.lengthCm * 0.5;
+      const halfDeckW = roverSpecs.deckWidthCm * 0.5;
+      const halfWheelBase = roverSpecs.wheelbaseCm * 0.5;
+      const halfTrack = roverSpecs.trackCenterCm * 0.5;
+
+      // 4 Wheels (radius=3.1cm, wheelbase=11.1cm, track=15.5cm)
+      const wheelSpecs = [
+        { x: -halfTrack, z: halfWheelBase, phase: animState3d.wheelPhaseL },
+        { x: halfTrack, z: halfWheelBase, phase: animState3d.wheelPhaseR },
+        { x: -halfTrack, z: -halfWheelBase, phase: animState3d.wheelPhaseL },
+        { x: halfTrack, z: -halfWheelBase, phase: animState3d.wheelPhaseR }
+      ];
+      wheelSpecs.forEach((w) => {
+        pushCylinderFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, w.x, roverSpecs.wheelRadiusCm, w.z, roverSpecs.wheelRadiusCm, roverSpecs.wheelWidthCm, 10, [48, 58, 78], "rgba(148, 163, 184, 0.45)", w.phase);
+      });
+
+      // Lower deck (y = 2.0..2.35 cm, 27x14 cm)
+      pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, -halfDeckW, halfDeckW, roverSpecs.lowerDeckBottomCm, roverSpecs.lowerDeckBottomCm + roverSpecs.deckThicknessCm, -halfL, halfL, [32, 44, 66], "rgba(56, 189, 248, 0.25)");
+
+      // 4 chassis standoffs connecting lower deck to upper deck
+      [
+        [-5.6, -10.5], [5.6, -10.5],
+        [-5.6, 10.5], [5.6, 10.5]
+      ].forEach(([sx, sz]) => {
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, sx - 0.45, sx + 0.45, roverSpecs.lowerDeckBottomCm + roverSpecs.deckThicknessCm, roverSpecs.upperDeckTopCm - roverSpecs.deckThicknessCm, sz - 0.45, sz + 0.45, [148, 163, 184], "rgba(226, 232, 240, 0.35)");
+      });
+
+      // Upper deck (y = 4.30..4.65 cm, 27x14 cm)
+      pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, -halfDeckW, halfDeckW, roverSpecs.upperDeckTopCm - roverSpecs.deckThicknessCm, roverSpecs.upperDeckTopCm, -halfL, halfL, [45, 65, 96], "rgba(56, 189, 248, 0.48)");
+
+      // Status LED bar on upper deck (matches firmware updateLEDs: Green/Yellow/Red)
+      const leftB = Math.floor(frame.state / 4);
+      const rightB = frame.state % 4;
+      const ledRgb = (leftB <= 1 && rightB <= 1) ? [16, 185, 129] : (leftB === 3 && rightB === 3) ? [244, 63, 94] : [245, 158, 11];
+      pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, -2.5, 2.5, roverSpecs.upperDeckTopCm, roverSpecs.upperDeckTopCm + 0.55, -2.0, 0.2, ledRgb, "rgba(255,255,255,0.4)");
+
+      // Animated mirrored sweep: Left 0..90 deg (outward -90 to forward 0), Right 180..90 deg (outward +90 to forward 0)
+      const sweepProgress = 0.5 - 0.5 * Math.cos(nowMs * 0.0028);
+      const outwardRad = (1 - sweepProgress) * (Math.PI * 0.5);
+      const sensors = [
+        { x: roverSpecs.leftEchoXCm, rotY: outwardRad, dirAngle: -outwardRad, anchorAngle: -0.785, distCm: frame.distLeft, label: "L" },
+        { x: roverSpecs.rightEchoXCm, rotY: -outwardRad, dirAngle: outwardRad, anchorAngle: 0.785, distCm: frame.distRight, label: "R" }
+      ];
+
+      sensors.forEach((s) => {
+        // Servo base housing on upper deck (width 1.2cm, inside edge-to-edge 5.5cm, outside 7.9cm)
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, s.x - 0.6, s.x + 0.6, roverSpecs.upperDeckTopCm, roverSpecs.upperDeckTopCm + 2.2, roverSpecs.sensorZCm - 1.1, roverSpecs.sensorZCm + 1.1, [30, 41, 59], "rgba(148,163,184,0.45)");
+        // Vertical mast rising 8.7cm above upper deck to y=13.35cm
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, s.x - 0.35, s.x + 0.35, roverSpecs.upperDeckTopCm + 2.2, roverSpecs.sensorYCm - 1.0, roverSpecs.sensorZCm - 0.35, roverSpecs.sensorZCm + 0.35, [100, 116, 139], "rgba(226,232,240,0.4)");
+        // Rotating HC-SR04 PCB (width 4.5cm, Echo-to-Trig 2.8cm)
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, s.x - 2.2, s.x + 2.2, roverSpecs.sensorYCm - 1.0, roverSpecs.sensorYCm + 1.0, roverSpecs.sensorZCm - 0.2, roverSpecs.sensorZCm + 0.4, [37, 99, 235], "rgba(147,197,253,0.6)", s.rotY, s.x, roverSpecs.sensorZCm);
+        // Echo & Trig transducer barrels (spaced 2.8cm apart along local X)
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, s.x - 1.9, s.x - 0.7, roverSpecs.sensorYCm - 0.6, roverSpecs.sensorYCm + 0.6, roverSpecs.sensorZCm + 0.4, roverSpecs.sensorZCm + 1.5, [203, 213, 225], "rgba(255,255,255,0.5)", s.rotY, s.x, roverSpecs.sensorZCm);
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, s.x + 0.9, s.x + 2.1, roverSpecs.sensorYCm - 0.6, roverSpecs.sensorYCm + 0.6, roverSpecs.sensorZCm + 0.4, roverSpecs.sensorZCm + 1.5, [203, 213, 225], "rgba(255,255,255,0.5)", s.rotY, s.x, roverSpecs.sensorZCm);
+
+        // 3D obstacle pillar at detected distance along the 45-deg quadrant center
+        const visDist = Math.min(s.distCm, 125);
+        const obsX = s.x + Math.sin(s.anchorAngle) * visDist;
+        const obsZ = roverSpecs.sensorZCm + Math.cos(s.anchorAngle) * visDist;
+        const bandRgb = s.distCm <= 35 ? [251, 113, 133] : s.distCm <= 65 ? [245, 158, 11] : s.distCm <= 110 ? [45, 212, 191] : [52, 211, 153];
+        pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, obsX - 7.5, obsX + 7.5, 0, 17.5, obsZ - 1.8, obsZ + 1.8, bandRgb, "rgba(255,255,255,0.45)", s.anchorAngle, obsX, obsZ);
+      });
+
+      // Painter's algorithm sort (back to front)
+      faces.sort((a, b) => b.depth - a.depth);
+      faces.forEach((f) => {
+        ctx.beginPath();
+        f.poly.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = f.fill;
+        ctx.fill();
+        if (f.stroke) {
+          ctx.strokeStyle = f.stroke;
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+      });
+
+      // 5. Translucent 3D volumetric sweeping sonar cones + obstacle distance callouts
+      const dimOpacityScale = cam3d.showDimensions ? 0.35 : 1.0;
+      sensors.forEach((s) => {
+        const visDist = Math.min(s.distCm, 125);
+        const halfBeam = 0.22;
+        const pOrigin = proj(s.x, roverSpecs.sensorYCm, roverSpecs.sensorZCm);
+        const pEdgeA = proj(s.x + Math.sin(s.dirAngle - halfBeam) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.dirAngle - halfBeam) * visDist);
+        const pEdgeB = proj(s.x + Math.sin(s.dirAngle + halfBeam) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.dirAngle + halfBeam) * visDist);
+        const pHit = proj(s.x + Math.sin(s.anchorAngle) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.anchorAngle) * visDist);
+        const coneColor = s.distCm <= 35 ? `rgba(251, 113, 133, ${0.24 * dimOpacityScale})` : s.distCm <= 65 ? `rgba(245, 158, 11, ${0.20 * dimOpacityScale})` : s.label === "L" ? `rgba(45, 212, 191, ${0.18 * dimOpacityScale})` : `rgba(56, 189, 248, ${0.18 * dimOpacityScale})`;
+        const rayColor = s.distCm <= 35 ? "#fb7185" : s.distCm <= 65 ? "#f59e0b" : s.label === "L" ? "#2dd4bf" : "#38bdf8";
+
+        if (pOrigin && pEdgeA && pEdgeB) {
+          ctx.fillStyle = coneColor;
+          ctx.beginPath();
+          ctx.moveTo(pOrigin.x, pOrigin.y);
+          ctx.lineTo(pEdgeA.x, pEdgeA.y);
+          ctx.lineTo(pEdgeB.x, pEdgeB.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (pOrigin && pHit && !cam3d.showDimensions) {
+          ctx.strokeStyle = rayColor;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(pOrigin.x, pOrigin.y);
+          ctx.lineTo(pHit.x, pHit.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = rayColor;
+          ctx.font = "bold 10px 'JetBrains Mono', monospace";
+          ctx.fillText(`${s.label}:${s.distCm}cm`, pHit.x + 6, pHit.y - 6);
+        }
+      });
+
+      // 6. Optional 3D CAD Dimension View Callouts
+      if (cam3d.showDimensions) {
+        // Car Length (27cm) & Exterior Width (16cm)
+        drawDimensionCallout3d(ctx, proj, [10.4, 2.0, -13.5], [10.4, 2.0, 13.5], "27.0cm L", "#38bdf8", [1, 0, 0]);
+        drawDimensionCallout3d(ctx, proj, [-8.0, 0.3, -16.8], [8.0, 0.3, -16.8], "16.0cm W", "#38bdf8", [0, 0, 1]);
+        // Rear Track (15.5cm) & Wheelbase (11.1cm)
+        drawDimensionCallout3d(ctx, proj, [-7.75, 3.1, -8.5], [7.75, 3.1, -8.5], "15.5cm Track", "#2dd4bf", [0, 0, 1]);
+        drawDimensionCallout3d(ctx, proj, [-10.5, 3.1, -5.55], [-10.5, 3.1, 5.55], "11.1cm WB", "#2dd4bf", [1, 0, 0]);
+        // Vertical heights: Ground clearance (2.0cm), Max Car Height (4.65cm), Mast (+8.7cm)
+        drawDimensionCallout3d(ctx, proj, [-8.8, 0, 13.5], [-8.8, 2.0, 13.5], "2.0cm Clr", "#fbbf24", [1, 0, 0]);
+        drawDimensionCallout3d(ctx, proj, [8.8, 0, 13.5], [8.8, 4.65, 13.5], "4.65cm H", "#fbbf24", [1, 0, 0]);
+        drawDimensionCallout3d(ctx, proj, [-5.6, 4.65, 10.0], [-5.6, 13.35, 10.0], "+8.7cm Mast", "#fbbf24", [1, 0, 0]);
+        // Sensor horizontal spacings: Echo-Echo (6.7cm), L-edge (4.0cm), R-edge (3.3cm), Echo-Trig (2.8cm), Servos (5.5/7.9cm)
+        drawDimensionCallout3d(ctx, proj, [-3.0, 16.5, 10.0], [3.7, 16.5, 10.0], "6.7cm E-E", "#38bdf8", [0, 1, 0]);
+        drawDimensionCallout3d(ctx, proj, [-7.0, 6.2, 12.2], [-3.0, 6.2, 12.2], "4.0", "#34d399", [0, 1, 0]);
+        drawDimensionCallout3d(ctx, proj, [3.7, 6.2, 12.2], [7.0, 6.2, 12.2], "3.3", "#34d399", [0, 1, 0]);
+        drawDimensionCallout3d(ctx, proj, [-4.3, 14.8, 10.8], [-1.5, 14.8, 10.8], "2.8 E-T", "#a7f3d0", [0, 1, 0]);
+        drawDimensionCallout3d(ctx, proj, [-2.4, 7.2, 11.4], [3.1, 7.2, 11.4], "5.5/7.9 Servo", "#9aa7b8", [0, 1, 0]);
+      }
+
+      // 7. 3D Action Vector Indicator floating ahead/above chassis
+      const vecStart = proj(0, 7.5, 0);
+      let vecTarget = proj(0, 7.5, 22);
+      if (frame.action === 1) vecTarget = proj(18, 7.5, 10);
+      else if (frame.action === 2) vecTarget = proj(-18, 7.5, 10);
+      else if (frame.action === 3) vecTarget = proj(0, 7.5, -22);
+      if (vecStart && vecTarget && !cam3d.showDimensions) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(vecStart.x, vecStart.y);
+        ctx.lineTo(vecTarget.x, vecTarget.y);
+        ctx.stroke();
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(vecTarget.x, vecTarget.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawOscilloscopeTrace(ctx, frames, stepX, canvasHeight, getDistanceCm, strokeColor) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      frames.forEach((frame, index) => {
+        const posX = index * stepX;
+        const clampedDist = Math.min(getDistanceCm(frame), maxRangeCm);
+        const posY = canvasHeight - (clampedDist / maxRangeCm) * (canvasHeight - 20) - 10;
+        if (index === 0) {
+          ctx.moveTo(posX, posY);
+        } else {
+          ctx.lineTo(posX, posY);
+        }
+      });
+
+      ctx.stroke();
+    }
+
+    function drawOscilloscope() {
+      const width = oscilloscopeCanvas.width;
+      const height = oscilloscopeCanvas.height;
+      oscilloscopeCtx.clearRect(0, 0, width, height);
+
+      if (telemetryBuffer.length < 2) return;
+
+      oscilloscopeCtx.strokeStyle = "rgba(48, 65, 92, 0.25)";
+      oscilloscopeCtx.lineWidth = 1;
+      for (let posY = 0; posY < height; posY += height / 4) {
+        oscilloscopeCtx.beginPath();
+        oscilloscopeCtx.moveTo(0, posY);
+        oscilloscopeCtx.lineTo(width, posY);
+        oscilloscopeCtx.stroke();
+      }
+
+      distanceThresholds.forEach((threshold) => {
+        if (!threshold.showInOsc) return;
+
+        const posY = height - (threshold.distanceCm / maxRangeCm) * (height - 20) - 10;
+        oscilloscopeCtx.strokeStyle = threshold.oscStrokeColor;
+        oscilloscopeCtx.lineWidth = 1;
+        oscilloscopeCtx.setLineDash([4, 4]);
+        oscilloscopeCtx.beginPath();
+        oscilloscopeCtx.moveTo(0, posY);
+        oscilloscopeCtx.lineTo(width, posY);
+        oscilloscopeCtx.stroke();
+        oscilloscopeCtx.setLineDash([]);
+
+        oscilloscopeCtx.fillStyle = threshold.textColor;
+        oscilloscopeCtx.font = "8px 'JetBrains Mono', monospace";
+        oscilloscopeCtx.fillText(threshold.label, width - 80, posY - 3);
+      });
+
+      let startIndex = Math.max(0, telemetryBuffer.length - oscilloscopeWindowSize);
+      let endIndex = telemetryBuffer.length;
+
+      if (!isLive && inspectingIndex >= 0) {
+        startIndex = Math.max(0, inspectingIndex - Math.floor(oscilloscopeWindowSize / 2));
+        endIndex = Math.min(telemetryBuffer.length, startIndex + oscilloscopeWindowSize);
+      }
+
+      const frames = telemetryBuffer.slice(startIndex, endIndex);
+      if (frames.length < 2) return;
+
+      const stepX = width / (oscilloscopeWindowSize - 1);
+
+      drawOscilloscopeTrace(oscilloscopeCtx, frames, stepX, height, (frame) => frame.distLeft, "#2dd4bf");
+      drawOscilloscopeTrace(oscilloscopeCtx, frames, stepX, height, (frame) => frame.distRight, "#38bdf8");
+
+      // Reward trace centered vertically
+      oscilloscopeCtx.strokeStyle = "#f59e0b";
+      oscilloscopeCtx.lineWidth = 1.5;
+      oscilloscopeCtx.setLineDash([3, 3]);
+      oscilloscopeCtx.beginPath();
+      frames.forEach((frame, index) => {
+        const posX = index * stepX;
+        const midY = height / 2;
+        const posY = midY - (frame.reward / 100) * (height / 2.5);
+        if (index === 0) {
+          oscilloscopeCtx.moveTo(posX, posY);
+        } else {
+          oscilloscopeCtx.lineTo(posX, posY);
+        }
+      });
+      oscilloscopeCtx.stroke();
+      oscilloscopeCtx.setLineDash([]);
+
+      if (!isLive && inspectingIndex >= 0) {
+        const markerX = (inspectingIndex - startIndex) * stepX;
+        oscilloscopeCtx.strokeStyle = "#f43f5e";
+        oscilloscopeCtx.lineWidth = 2;
+        oscilloscopeCtx.beginPath();
+        oscilloscopeCtx.moveTo(markerX, 0);
+        oscilloscopeCtx.lineTo(markerX, height);
+        oscilloscopeCtx.stroke();
+      }
+    }
+
+    function runAnimationLoop(nowMs = performance.now()) {
+      const dtSec = animState3d.lastTimeMs ? Math.min(0.05, (nowMs - animState3d.lastTimeMs) * 0.001) : 0.016;
+      animState3d.lastTimeMs = nowMs;
+
+      if (cam3d.autoOrbit && !cam3d.dragging) {
+        cam3d.yaw += dtSec * 0.42;
+      }
+
+      const activeFrame = (!isLive && inspectingIndex >= 0 && telemetryBuffer[inspectingIndex])
+        ? telemetryBuffer[inspectingIndex]
+        : lastFrame;
+
+      if (activeFrame) {
+        const wSpeed = 5.5;
+        if (activeFrame.action === 0) {
+          animState3d.wheelPhaseL += dtSec * wSpeed;
+          animState3d.wheelPhaseR += dtSec * wSpeed;
+        } else if (activeFrame.action === 1) {
+          animState3d.wheelPhaseL += dtSec * wSpeed * 0.7;
+          animState3d.wheelPhaseR -= dtSec * wSpeed * 0.7;
+        } else if (activeFrame.action === 2) {
+          animState3d.wheelPhaseL -= dtSec * wSpeed * 0.7;
+          animState3d.wheelPhaseR += dtSec * wSpeed * 0.7;
+        } else if (activeFrame.action === 3) {
+          animState3d.wheelPhaseL -= dtSec * wSpeed;
+          animState3d.wheelPhaseR -= dtSec * wSpeed;
+        }
+        drawRadar(activeFrame, nowMs);
+      }
+
+      drawOscilloscope();
+      requestAnimationFrame(runAnimationLoop);
+    }
+
+    // Timeline scrubber, buffer tracking, and CSV export
+
+    function formatTime(durationMs) {
+      if (isNaN(durationMs) || durationMs < 0) {
+        durationMs = 0;
+      }
+      const totalSeconds = Math.floor(durationMs / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      const tenths = Math.floor((durationMs % 1000) / 100);
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
+    }
+
+    function updateBufferMetrics() {
+      frameCount.textContent = telemetryBuffer.length.toLocaleString();
+      const approxBytes = telemetryBuffer.length * bytesPerFrameEstimate;
+      bufferSize.textContent = approxBytes > 1048576
+        ? `${(approxBytes / 1048576).toFixed(2)} MB`
+        : `${(approxBytes / 1024).toFixed(1)} KB`;
+
+      if (telemetryBuffer.length > 0) {
+        timelineScrubber.max = telemetryBuffer.length - 1;
+        timeEndLabel.textContent = formatTime(telemetryBuffer[telemetryBuffer.length - 1].elapsedMs);
+      }
+
+      if (isLive) {
+        timelineScrubber.value = Math.max(0, telemetryBuffer.length - 1);
+      }
+    }
+
+    function setLiveMode(live, frameIndex) {
+      isLive = live;
+      inspectingIndex = frameIndex;
+
+      if (live) {
+        resumeLiveBtn.style.display = "none";
+        snapshotBadge.style.display = "none";
+        if (telemetryBuffer.length > 0) {
+          const targetIdx = frameIndex >= 0 ? frameIndex : telemetryBuffer.length - 1;
+          timelineScrubber.value = targetIdx;
+          renderFrame(telemetryBuffer[targetIdx]);
+        }
+        return;
+      }
+
+      resumeLiveBtn.style.display = "inline-flex";
+      snapshotBadge.style.display = "inline-flex";
+      const snapFrame = telemetryBuffer[frameIndex];
+      if (snapFrame) {
+        snapshotText.textContent = `SNAPSHOT T+${formatTime(snapFrame.elapsedMs)} (FRAME #${frameIndex})`;
+        renderFrame(snapFrame);
+      }
+    }
+
+    function purgeTelemetryData() {
+      telemetryBuffer = [];
+      sessionStartTime = null;
+      timelineScrubber.value = 0;
+      timelineScrubber.max = 0;
+      timeStartLabel.textContent = "00:00.0";
+      timeEndLabel.textContent = "00:00.0";
+      setLiveMode(true, -1);
+      updateBufferMetrics();
+      appendTerminal("Recorded telemetry buffer purged by user.", "system");
+    }
+
+    function exportTelemetryCsv() {
+      if (telemetryBuffer.length === 0) {
+        alert("Telemetry buffer is empty. Nothing to export.");
+        return;
+      }
+
+      let csvContent = "Frame,TimestampMs,ElapsedMs,DistLeftCm,DistRightCm,State,Action,Reward,Epsilon,Q_Forward,Q_PivotRight,Q_PivotLeft,Q_Reverse\n";
+      telemetryBuffer.forEach((frame) => {
+        csvContent += `${frame.id},${frame.timestamp},${frame.elapsedMs},${frame.distLeft},${frame.distRight},${frame.state},${frame.action},${frame.reward.toFixed(2)},${frame.epsilon.toFixed(3)},${frame.qValues[0].toFixed(2)},${frame.qValues[1].toFixed(2)},${frame.qValues[2].toFixed(2)},${frame.qValues[3].toFixed(2)}\n`;
+      });
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const downloadUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = `AI_OAR_Telemetry_${new Date().toISOString().slice(0, 19).replace(/[:]/g, "-")}.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(downloadUrl);
+    }
+
+    // Web Serial API (USB UART + HC-05 Bluetooth SPP) connection and command dispatch
+
+    const connectBtnIdleHtml = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg> Connect Serial / BT`;
+    const connectBtnActiveHtml = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg> Disconnect`;
+
+    function resetSerialUiState(logMessage, logType = "system") {
+      serialReader = null;
+      serialReadableClosed = null;
+      serialPort = null;
+      isConnected = false;
+      isConnecting = false;
+      isDisconnecting = false;
+
+      baudSelect.disabled = false;
+      connectBtn.disabled = false;
+      connectBtn.innerHTML = connectBtnIdleHtml;
+      connectBtn.classList.remove("btn-danger");
+      connectBtn.classList.add("btn-primary");
+
+      if (isSimulating) {
+        statusDot.className = "status-dot simulating";
+        statusText.textContent = "Simulating Hardware";
+      } else {
+        statusDot.className = "status-dot";
+        statusText.textContent = "Disconnected";
+      }
+
+      if (logMessage) {
+        appendTerminal(logMessage, logType);
+      }
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) {
+        appendTerminal("Web Serial API is not supported in this browser. Please use Google Chrome, Microsoft Edge, or Opera.", "err");
+        alert("Web Serial API is not natively supported in this browser. Please use Chrome/Edge or click 'Run Simulator' to experience the live telemetry dashboard.");
+        return;
+      }
+
+      if (isConnecting || isConnected) return;
+      isConnecting = true;
+      connectBtn.disabled = true;
+
+      let chosenPort = null;
+      try {
+        const baudRate = parseInt(baudSelect.value, 10) || 9600;
+        // Include standard Classic Bluetooth SPP UUID so paired HC-05 modules appear alongside USB UART ports.
+        chosenPort = await navigator.serial.requestPort({
+          allowedBluetoothServiceClassIds: [hc05SppUuid]
+        });
+
+        await chosenPort.open({ baudRate: baudRate });
+
+        if (isSimulating) {
+          stopSimulator();
+        }
+
+        serialPort = chosenPort;
+        connectedBaudRate = baudRate;
+        isConnected = true;
+        baudSelect.disabled = true;
+
+        const portInfo = typeof chosenPort.getInfo === "function" ? chosenPort.getInfo() : {};
+        const isBluetoothSpp = Boolean(portInfo.bluetoothServiceClassId);
+        const linkLabel = isBluetoothSpp ? `BT SPP • ${baudRate} Baud` : `${baudRate} Baud`;
+
+        statusDot.className = "status-dot connected";
+        statusText.textContent = `Connected (${linkLabel})`;
+        connectBtn.innerHTML = connectBtnActiveHtml;
+        connectBtn.classList.remove("btn-primary");
+        connectBtn.classList.add("btn-danger");
+
+        appendTerminal(
+          isBluetoothSpp
+            ? `HC-05 / Bluetooth SPP port opened at ${baudRate} baud. Listening for telemetry...`
+            : `Serial Port opened successfully at ${baudRate} baud. Listening for telemetry...`,
+          "system"
+        );
+        readSerialLoop(chosenPort);
+      } catch (err) {
+        if (chosenPort && chosenPort !== serialPort) {
+          try { await chosenPort.close(); } catch (_) {}
+        }
+        if (err && err.name === "NotFoundError") {
+          appendTerminal("Port selection cancelled (ensure HC-05 is paired in OS Bluetooth settings first).", "system");
+        } else {
+          console.error(err);
+          appendTerminal(`Serial Connection Error: ${err.message}`, "err");
+        }
+      } finally {
+        isConnecting = false;
+        connectBtn.disabled = false;
+      }
+    }
+
+    async function disconnectSerial(reasonMessage = "Serial / BT port closed.", logType = "system") {
+      if (isDisconnecting) return;
+      isDisconnecting = true;
+      connectBtn.disabled = true;
+
+      const portToClose = serialPort;
+      try {
+        if (serialReader) {
+          try { await serialReader.cancel(); } catch (_) {}
+        }
+        if (serialReadableClosed) {
+          try { await serialReadableClosed; } catch (_) {}
+        }
+        if (portToClose) {
+          try { await portToClose.close(); } catch (_) {}
+        }
+      } finally {
+        resetSerialUiState(reasonMessage, logType);
+      }
+    }
+
+    async function readSerialLoop(port) {
+      if (!port || !port.readable) {
+        resetSerialUiState("Selected port has no readable stream.", "err");
+        return;
+      }
+
+      const textDecoder = new TextDecoderStream();
+      const pipeClosed = port.readable.pipeTo(textDecoder.writable).catch(() => {});
+      serialReadableClosed = pipeClosed;
+      const reader = textDecoder.readable.getReader();
+      serialReader = reader;
+
+      let partialLine = "";
+      let streamError = null;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+
+          partialLine += value;
+          const lines = partialLine.split("\n");
+          partialLine = lines.pop();
+          for (const line of lines) {
+            parseTelemetryLine(line);
+          }
+        }
+      } catch (err) {
+        streamError = err;
+        if (!isDisconnecting) {
+          console.error("Stream read error:", err);
+        }
+      } finally {
+        try { reader.releaseLock(); } catch (_) {}
+        if (serialReader === reader) {
+          serialReader = null;
+        }
+        await pipeClosed;
+
+        if (serialPort === port && !isDisconnecting) {
+          try { await port.close(); } catch (_) {}
+          const msg = streamError
+            ? `HC-05 / Serial link lost: ${streamError.message}`
+            : "HC-05 / Serial port closed by remote device.";
+          resetSerialUiState(msg, streamError ? "err" : "system");
+        }
+      }
+    }
+
+    function handleSerialDeviceDisconnect(event) {
+      if (serialPort && event.target === serialPort && !isDisconnecting) {
+        disconnectSerial("HC-05 / Serial device disconnected.", "err");
+      }
+    }
+
+    async function sendSerialCommand(command) {
+      if (!serialPort || !serialPort.writable) {
+        if (command === "W") {
+          wipeSimulatedQTable();
+          return;
+        }
+        if (command === "S") {
+          saveSimulatedQTable();
+          return;
+        }
+        appendTerminal(`Command '${command}' ignored (Port not open).`, "system");
+        return;
+      }
+
+      try {
+        const encoder = new TextEncoder();
+        const writer = serialPort.writable.getWriter();
+        await writer.write(encoder.encode(`${command}\n`));
+        writer.releaseLock();
+        appendTerminal(`Sent command: '${command}'`, "system");
+      } catch (err) {
+        appendTerminal(`Failed to send command: ${err.message}`, "err");
+      }
+    }
+
+    // Hardware Q-learning telemetry simulator (aligned with AI_OAR_4X4_16_STATE.ino)
+
+    const simLearningRate = 0.2;
+    const simDiscountFactor = 0.8;
+    const simInitialEpsilon = 1.0;
+    const simMinEpsilon = 0.05;
+    const simOptimisticQInit = 5.0;
+    const simEpisodeLength = 45;
+    const simScenarios = [
+      { label: "Open Cruise", leftCm: 140, rightCm: 160 },
+      { label: "Left Wall Close", leftCm: 48, rightCm: 130 },
+      { label: "Right Wall Close", leftCm: 130, rightCm: 48 },
+      { label: "Tight Corridor", leftCm: 52, rightCm: 55 },
+      { label: "Critical Dead-End", leftCm: 28, rightCm: 30 },
+      { label: "Left Critical Pinch", leftCm: 28, rightCm: 95 },
+      { label: "Right Critical Pinch", leftCm: 95, rightCm: 28 }
+    ];
+
+    function createEmptyQTable(initialValue = simOptimisticQInit) {
+      return Array.from({ length: 16 }, () => [initialValue, initialValue, initialValue, initialValue]);
+    }
+
+    function createEmptyVisitCounts(initialCount = 0) {
+      return new Array(16).fill(initialCount);
+    }
+
+    function isValidQTable(table) {
+      return (
+        Array.isArray(table) &&
+        table.length === 16 &&
+        table.every((row) => Array.isArray(row) && row.length === 4 && row.every((v) => Number.isFinite(v)))
+      );
+    }
+
+    function loadSavedSimQTable() {
+      try {
+        const raw = localStorage.getItem(simStorageKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (isValidQTable(parsed)) {
+          return { qTable: parsed, stateVisits: createEmptyVisitCounts(25) };
+        }
+        if (parsed && isValidQTable(parsed.qTable)) {
+          const visits = Array.isArray(parsed.stateVisits) && parsed.stateVisits.length === 16
+            ? parsed.stateVisits.map((v) => (Number.isFinite(v) && v >= 0 ? v : 0))
+            : createEmptyVisitCounts(25);
+          return { qTable: parsed.qTable, stateVisits: visits };
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function saveSimulatedQTable() {
+      if (!simState) {
+        appendTerminal("Simulator not active; no simulated Q-Table in memory to save.", "system");
+        return;
+      }
+      try {
+        localStorage.setItem(
+          simStorageKey,
+          JSON.stringify({ qTable: simState.qTable, stateVisits: simState.stateVisits })
+        );
+        appendTerminal(`Simulated Q-Table saved (${simState.steps} learning steps, ε=${simState.epsilon.toFixed(3)}).`, "system");
+      } catch (err) {
+        appendTerminal(`Could not persist simulated Q-Table: ${err.message}`, "err");
+      }
+    }
+
+    function wipeSimulatedQTable() {
+      try {
+        localStorage.removeItem(simStorageKey);
+      } catch (_) {}
+      if (simState) {
+        simState.qTable = createEmptyQTable();
+        simState.stateVisits = createEmptyVisitCounts(0);
+        simState.epsilon = simInitialEpsilon;
+        simState.steps = 0;
+        simState.prevState = null;
+        simState.prevAction = null;
+      }
+      for (let i = 0; i < 16; i++) {
+        const qMaxSpan = document.getElementById(`qMax${i}`);
+        if (qMaxSpan) qMaxSpan.textContent = "Q: 0.0";
+      }
+      appendTerminal(`Simulated Q-Table wiped (16x4 entries reset to +${simOptimisticQInit.toFixed(1)}, per-state ε reset).`, "system");
+    }
+
+    function getDistanceBand(distanceCm) {
+      if (distanceCm > 110) return 0;
+      if (distanceCm > 65) return 1;
+      if (distanceCm > 35) return 2;
+      return 3;
+    }
+
+    // Hold danger states briefly so noisy sonar spikes do not flicker the policy
+    function applyHysteresis(rawBand, currentBand, dangerTimestamp, now, holdMs) {
+      if (rawBand > currentBand) {
+        return { band: rawBand, dangerTimestamp: now };
+      }
+      if (rawBand < currentBand) {
+        const nextBand = (now - dangerTimestamp >= holdMs) ? rawBand : currentBand;
+        return { band: nextBand, dangerTimestamp: dangerTimestamp };
+      }
+      return { band: currentBand, dangerTimestamp: now };
+    }
+
+    function createInitialSimState(now = Date.now()) {
+      const restored = loadSavedSimQTable();
+      const leftCm = 140;
+      const rightCm = 160;
+      const leftBand = getDistanceBand(leftCm);
+      const rightBand = getDistanceBand(rightCm);
+      return {
+        leftCm: leftCm,
+        rightCm: rightCm,
+        leftBand: leftBand,
+        rightBand: rightBand,
+        leftDangerTime: now,
+        rightDangerTime: now,
+        epsilon: restored ? simMinEpsilon : simInitialEpsilon,
+        qTable: restored ? restored.qTable : createEmptyQTable(),
+        stateVisits: restored ? restored.stateVisits : createEmptyVisitCounts(0),
+        prevState: null,
+        prevAction: null,
+        prevLeftBand: leftBand,
+        prevRightBand: rightBand,
+        prevLeftCm: leftCm,
+        prevRightCm: rightCm,
+        steps: 0,
+        scenarioIndex: 0,
+        pendingRespawn: false,
+        restoredFromStorage: Boolean(restored)
+      };
+    }
+
+    function getStateEpsilon(visits) {
+      return Math.max(simMinEpsilon, 1.0 / Math.sqrt(1 + visits * 0.25));
+    }
+
+    function mirrorState(state) {
+      return (state % 4) * 4 + Math.floor(state / 4);
+    }
+
+    function mirrorAction(action) {
+      if (action === 1) return 2;
+      if (action === 2) return 1;
+      return action;
+    }
+
+    function selectEpsilonGreedyAction(qRow, epsilon) {
+      if (Math.random() < epsilon) {
+        return Math.floor(Math.random() * 4);
+      }
+      const maxVal = Math.max(...qRow);
+      const bestActions = [];
+      for (let a = 0; a < 4; a++) {
+        if (Math.abs(qRow[a] - maxVal) < 1e-6) {
+          bestActions.push(a);
+        }
+      }
+      return bestActions[Math.floor(Math.random() * bestActions.length)];
+    }
+
+    function advanceSimKinematics(sim, action) {
+      if (action === 0) {
+        // Forward: rover approaches obstacles ahead with slight left/right asymmetry
+        sim.leftCm = Math.max(20, sim.leftCm - Math.floor(8 + Math.random() * 18));
+        sim.rightCm = Math.max(20, sim.rightCm - Math.floor(8 + Math.random() * 18));
+      } else if (action === 1) {
+        // Pivot Right: left sensor swings away from obstacle, right swings slightly inward/varies
+        sim.leftCm = Math.min(350, sim.leftCm + Math.floor(18 + Math.random() * 20));
+        sim.rightCm = Math.max(25, Math.min(350, sim.rightCm + Math.floor(Math.random() * 18 - 8)));
+      } else if (action === 2) {
+        // Pivot Left: right sensor swings away from obstacle, left swings slightly inward/varies
+        sim.rightCm = Math.min(350, sim.rightCm + Math.floor(18 + Math.random() * 20));
+        sim.leftCm = Math.max(25, Math.min(350, sim.leftCm + Math.floor(Math.random() * 18 - 8)));
+      } else {
+        // Reverse: both sensors back away from close walls with slight heading drift
+        sim.leftCm = Math.min(350, sim.leftCm + Math.floor(14 + Math.random() * 18));
+        sim.rightCm = Math.min(350, sim.rightCm + Math.floor(14 + Math.random() * 18));
+      }
+    }
+
+    function computePivotReward(prevPrimaryBand, prevSecondaryBand, nextPrimaryBand, prevPrimaryCm, currPrimaryCm) {
+      if (prevPrimaryBand === 0 && prevSecondaryBand === 0) return -6.0;
+      if (prevPrimaryBand >= 2 && prevPrimaryBand >= prevSecondaryBand) {
+        if (nextPrimaryBand < prevPrimaryBand) return 55.0;
+        const progressBonus = Math.max(0, Math.min(10, (currPrimaryCm - prevPrimaryCm) * 0.25));
+        return 24.0 + progressBonus;
+      }
+      if (prevPrimaryBand === 1 && prevPrimaryBand >= prevSecondaryBand) {
+        return nextPrimaryBand === 0 ? 8.0 : 2.0;
+      }
+      return -35.0;
+    }
+
+    function computeSimReward(prevLeftBand, prevRightBand, action, nextLeftBand, nextRightBand, prevLeftCm, prevRightCm, leftCm, rightCm) {
+      const prevMax = Math.max(prevLeftBand, prevRightBand);
+      const nextMax = Math.max(nextLeftBand, nextRightBand);
+      const prevSum = prevLeftBand + prevRightBand;
+      const nextSum = nextLeftBand + nextRightBand;
+      const wasDualCritical = prevLeftBand === 3 && prevRightBand === 3;
+      const isDualCritical = nextLeftBand === 3 && nextRightBand === 3;
+
+      if (action === 0) {
+        if (isDualCritical) return -100.0;
+        if (nextMax >= 2) return -55.0;
+        if (prevMax === 0) return 14.0;
+        return 10.0;
+      }
+
+      if (action === 1) {
+        return computePivotReward(prevLeftBand, prevRightBand, nextLeftBand, prevLeftCm, leftCm);
+      }
+
+      if (action === 2) {
+        return computePivotReward(prevRightBand, prevLeftBand, nextRightBand, prevRightCm, rightCm);
+      }
+
+      // Action 3: Reverse
+      if (wasDualCritical) return nextSum < prevSum ? 50.0 : 35.0;
+      if (prevLeftBand >= 2 && prevRightBand >= 2) return nextSum < prevSum ? 35.0 : 20.0;
+      if (prevMax >= 2) return 12.0;
+      if (prevLeftBand === 1 && prevRightBand === 1) return -4.0;
+      if (prevLeftBand === 0 && prevRightBand === 0) return -15.0;
+      return -8.0;
+    }
+
+    function stepSimulator(sim, now = Date.now()) {
+      if (sim.pendingRespawn) {
+        sim.pendingRespawn = false;
+        sim.scenarioIndex = (sim.scenarioIndex + 1) % simScenarios.length;
+        const scenario = simScenarios[sim.scenarioIndex];
+        sim.leftCm = scenario.leftCm;
+        sim.rightCm = scenario.rightCm;
+        sim.leftBand = getDistanceBand(sim.leftCm);
+        sim.rightBand = getDistanceBand(sim.rightCm);
+        sim.leftDangerTime = now;
+        sim.rightDangerTime = now;
+        sim.prevState = null;
+        sim.prevAction = null;
+        appendTerminal(`[SIM] Episode spawn: ${scenario.label} (L=${sim.leftCm}cm, R=${sim.rightCm}cm).`, "system");
+      } else if (sim.prevAction !== null) {
+        advanceSimKinematics(sim, sim.prevAction);
+      }
+
+      const leftHyst = applyHysteresis(getDistanceBand(sim.leftCm), sim.leftBand, sim.leftDangerTime, now, hysteresisHoldMs);
+      sim.leftBand = leftHyst.band;
+      sim.leftDangerTime = leftHyst.dangerTimestamp;
+
+      const rightHyst = applyHysteresis(getDistanceBand(sim.rightCm), sim.rightBand, sim.rightDangerTime, now, hysteresisHoldMs);
+      sim.rightBand = rightHyst.band;
+      sim.rightDangerTime = rightHyst.dangerTimestamp;
+
+      const currState = sim.leftBand * 4 + sim.rightBand;
+      let reward = 0.0;
+
+      if (sim.prevState !== null && sim.prevAction !== null) {
+        reward = computeSimReward(
+          sim.prevLeftBand,
+          sim.prevRightBand,
+          sim.prevAction,
+          sim.leftBand,
+          sim.rightBand,
+          sim.prevLeftCm,
+          sim.prevRightCm,
+          sim.leftCm,
+          sim.rightCm
+        );
+        const maxNextQ = Math.max(...sim.qTable[currState]);
+        const currentQ = sim.qTable[sim.prevState][sim.prevAction];
+        sim.qTable[sim.prevState][sim.prevAction] =
+          currentQ + simLearningRate * (reward + simDiscountFactor * maxNextQ - currentQ);
+
+        const mPrevState = mirrorState(sim.prevState);
+        const mCurrState = mirrorState(currState);
+        const mAction = mirrorAction(sim.prevAction);
+        if (mPrevState !== sim.prevState || mCurrState !== currState) {
+          const mMaxNextQ = Math.max(...sim.qTable[mCurrState]);
+          const mCurrentQ = sim.qTable[mPrevState][mAction];
+          sim.qTable[mPrevState][mAction] =
+            mCurrentQ + (simLearningRate * 0.5) * (reward + simDiscountFactor * mMaxNextQ - mCurrentQ);
+        }
+
+        sim.steps += 1;
+        if (sim.steps % simEpisodeLength === 0) {
+          sim.pendingRespawn = true;
+        }
+      }
+
+      sim.stateVisits[currState] += 1;
+      sim.epsilon = getStateEpsilon(sim.stateVisits[currState]);
+
+      const qRow = sim.qTable[currState];
+      const action = selectEpsilonGreedyAction(qRow, sim.epsilon);
+
+      sim.prevState = currState;
+      sim.prevAction = action;
+      sim.prevLeftBand = sim.leftBand;
+      sim.prevRightBand = sim.rightBand;
+      sim.prevLeftCm = sim.leftCm;
+      sim.prevRightCm = sim.rightCm;
+
+      return `TELEMETRY,${sim.leftCm},${sim.rightCm},${currState},${action},${reward.toFixed(2)},${sim.epsilon.toFixed(3)},${qRow[0].toFixed(2)},${qRow[1].toFixed(2)},${qRow[2].toFixed(2)},${qRow[3].toFixed(2)}`;
+    }
+
+    function startSimulator() {
+      if (isConnected) {
+        appendTerminal("Disconnect Serial / BT before starting the software simulator.", "err");
+        return;
+      }
+      if (isSimulating) return;
+
+      isSimulating = true;
+      simBtn.textContent = "Stop Simulator";
+      simBtn.classList.remove("btn-amber");
+      simBtn.classList.add("btn-primary");
+      statusDot.className = "status-dot simulating";
+      statusText.textContent = "Simulating Hardware";
+
+      simState = createInitialSimState(Date.now());
+      appendTerminal(
+        simState.restoredFromStorage
+          ? "16-State Q-Learning Simulator started (350ms cycle, restored saved Q-Table)."
+          : "16-State Q-Learning Simulator started (350ms cycle, ε-greedy tabular RL).",
+        "system"
+      );
+
+      simulatorTimerId = setInterval(() => {
+        const telemetryLine = stepSimulator(simState, Date.now());
+        parseTelemetryLine(telemetryLine);
+      }, simulatorTickMs);
+    }
+
+    function stopSimulator() {
+      if (!isSimulating) return;
+      clearInterval(simulatorTimerId);
+      simulatorTimerId = null;
+      isSimulating = false;
+      simBtn.textContent = "Run Simulator";
+      simBtn.classList.remove("btn-primary");
+      simBtn.classList.add("btn-amber");
+      statusDot.className = isConnected ? "status-dot connected" : "status-dot";
+      statusText.textContent = isConnected ? `Connected (${connectedBaudRate} Baud)` : "Disconnected";
+      appendTerminal("Simulation stopped.", "system");
+    }
+
+    // Event handlers and startup
+
+    function handleClearTerminal() {
+      terminalBox.innerHTML = "";
+    }
+
+    function handleScrubberInput(event) {
+      const selectedIdx = parseInt(event.target.value, 10);
+      if (selectedIdx >= 0 && selectedIdx < telemetryBuffer.length) {
+        const atLatestFrame = selectedIdx === telemetryBuffer.length - 1;
+        setLiveMode(atLatestFrame, selectedIdx);
+      }
+    }
+
+    function handleResumeLive() {
+      setLiveMode(true, -1);
+    }
+
+    function handlePauseToggle() {
+      isPaused = !isPaused;
+      pauseBtn.innerHTML = isPaused
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Resume Stream`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause Stream`;
+      pauseBtn.classList.toggle("btn-amber", isPaused);
+    }
+
+    function handlePurgeOpen() {
+      confirmModal.style.display = "flex";
+    }
+
+    function handlePurgeCancel() {
+      confirmModal.style.display = "none";
+    }
+
+    function handlePurgeConfirm() {
+      purgeTelemetryData();
+      confirmModal.style.display = "none";
+    }
+
+    function handleExportClick() {
+      exportTelemetryCsv();
+    }
+
+    async function handleConnectClick() {
+      if (isConnected) {
+        await disconnectSerial();
+      } else {
+        await connectSerial();
+      }
+    }
+
+    function handleSimulatorToggle() {
+      if (isSimulating) {
+        stopSimulator();
+      } else {
+        startSimulator();
+      }
+    }
+
+    function toggleLogsPanel() {
+      isLogsVisible = !isLogsVisible;
+      logsPanel.style.display = isLogsVisible ? "flex" : "none";
+      oarWorkspace.classList.toggle("with-logs", isLogsVisible);
+      toggleLogsBtn.classList.toggle("btn-primary", isLogsVisible);
+      toggleLogsBtn.textContent = isLogsVisible ? "Hide Logs" : "Show Logs";
+      setTimeout(resizeCanvases, 20);
+    }
+
+    function setDashboardMode(mode) {
+      const isRcMode = mode === "rc";
+      if (isRcMode && isSimulating) {
+        stopSimulator();
+      }
+
+      oarWorkspace.style.display = isRcMode ? "none" : "grid";
+      oarFooter.style.display = isRcMode ? "none" : "flex";
+      rcWorkspace.style.display = isRcMode ? "flex" : "none";
+      simBtn.style.display = isRcMode ? "none" : "inline-flex";
+      pauseBtn.style.display = isRcMode ? "none" : "inline-flex";
+      toggleLogsBtn.style.display = isRcMode ? "none" : "inline-flex";
+
+      modeOarBtn.classList.toggle("active", !isRcMode);
+      modeOarBtn.setAttribute("aria-selected", String(!isRcMode));
+      modeRcBtn.classList.toggle("active-rc", isRcMode);
+      modeRcBtn.setAttribute("aria-selected", String(isRcMode));
+      brandSubtitle.textContent = isRcMode
+        ? "HC-05 Manual RC Car Console (Coming Soon)"
+        : "16-State Q-Learning Obstacle Avoidance Rover";
+
+      if (!isRcMode) {
+        setTimeout(resizeCanvases, 20);
+      }
+    }
+
+    function handleSendSave() {
+      sendSerialCommand("S");
+    }
+
+    function handleSendWipe() {
+      sendSerialCommand("W");
+    }
+
+    function bindEvents() {
+      window.addEventListener("resize", resizeCanvases);
+      if ("serial" in navigator) {
+        navigator.serial.addEventListener("disconnect", handleSerialDeviceDisconnect);
+      }
+      modeOarBtn.addEventListener("click", () => setDashboardMode("oar"));
+      modeRcBtn.addEventListener("click", () => setDashboardMode("rc"));
+      backToOarBtn.addEventListener("click", () => setDashboardMode("oar"));
+      toggleLogsBtn.addEventListener("click", toggleLogsPanel);
+      camFreeBtn.addEventListener("click", () => setCameraPreset("free"));
+      camIsoBtn.addEventListener("click", () => setCameraPreset("iso"));
+      camTopBtn.addEventListener("click", () => setCameraPreset("top"));
+      camFrontBtn.addEventListener("click", () => setCameraPreset("front"));
+      dimToggleBtn.addEventListener("click", toggleDimensionView);
+      camOrbitBtn.addEventListener("click", () => {
+        cam3d.autoOrbit = !cam3d.autoOrbit;
+        camOrbitBtn.classList.toggle("active", cam3d.autoOrbit);
+      });
+      camResetBtn.addEventListener("click", resetFreeCamera);
+      twinViewport.addEventListener("contextmenu", (e) => e.preventDefault());
+      twinViewport.addEventListener("dblclick", resetFreeCamera);
+      twinViewport.addEventListener("pointerdown", (e) => {
+        cam3d.dragging = true;
+        cam3d.dragMode = (e.button === 2 || e.button === 1 || e.shiftKey) ? "pan" : "orbit";
+        cam3d.lastX = e.clientX;
+        cam3d.lastY = e.clientY;
+        if (twinViewport.setPointerCapture) twinViewport.setPointerCapture(e.pointerId);
+      });
+      twinViewport.addEventListener("pointermove", (e) => {
+        if (!cam3d.dragging) return;
+        const dx = e.clientX - cam3d.lastX;
+        const dy = e.clientY - cam3d.lastY;
+        cam3d.lastX = e.clientX;
+        cam3d.lastY = e.clientY;
+        cam3d.preset = "free";
+        updateCameraButtons();
+        if (cam3d.dragMode === "pan") {
+          const panScale = 0.14 / cam3d.zoom;
+          const cy = Math.cos(cam3d.yaw);
+          const sy = Math.sin(cam3d.yaw);
+          cam3d.panX -= dx * cy * panScale;
+          cam3d.panZ += dx * sy * panScale;
+          cam3d.panY += dy * panScale;
+        } else {
+          cam3d.yaw += dx * 0.01;
+          cam3d.pitch = Math.max(-0.35, Math.min(1.56, cam3d.pitch + dy * 0.01));
+        }
+      });
+      twinViewport.addEventListener("pointerup", () => { cam3d.dragging = false; });
+      twinViewport.addEventListener("pointercancel", () => { cam3d.dragging = false; });
+      twinViewport.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        cam3d.preset = "free";
+        updateCameraButtons();
+        cam3d.zoom = Math.max(0.35, Math.min(3.6, cam3d.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      }, { passive: false });
+      clearTerminalBtn.addEventListener("click", handleClearTerminal);
+      timelineScrubber.addEventListener("input", handleScrubberInput);
+      resumeLiveBtn.addEventListener("click", handleResumeLive);
+      pauseBtn.addEventListener("click", handlePauseToggle);
+      purgeBtn.addEventListener("click", handlePurgeOpen);
+      cancelPurgeBtn.addEventListener("click", handlePurgeCancel);
+      confirmPurgeBtn.addEventListener("click", handlePurgeConfirm);
+      exportBtn.addEventListener("click", handleExportClick);
+      connectBtn.addEventListener("click", handleConnectClick);
+      simBtn.addEventListener("click", handleSimulatorToggle);
+      sendSaveCmd.addEventListener("click", handleSendSave);
+      sendWipeCmd.addEventListener("click", handleSendWipe);
+    }
+
+    function initDashboard() {
+      buildMatrixGrid();
+      bindEvents();
+      requestAnimationFrame(runAnimationLoop);
+      setTimeout(resizeCanvases, 100);
+    }
+
+    initDashboard();
+  </script>
+</body>
+</html>
