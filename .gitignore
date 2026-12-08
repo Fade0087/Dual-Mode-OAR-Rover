@@ -1,1 +1,13 @@
-.
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Arduino build artifacts
+*.hex
+*.elf
+*.bin
+build/
+
+# Exported telemetry logs
+*.csv
