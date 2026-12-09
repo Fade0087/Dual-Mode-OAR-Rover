@@ -18,10 +18,10 @@
 13. **LED YELLOW:** `13`
 
 ### Analog Pins
-1. **US1 TRIG:** `A0`
-2. **US1 ECHO:** `A1`
-3. **US2 TRIG:** `A2`
-4. **US2 ECHO:** `A3`
+1. **US1(HC-SR04) TRIG:** `A0`
+2. **US1(HC-SR04) ECHO:** `A1`
+3. **US2(HC-SR04) TRIG:** `A2`
+4. **US2(HC-SR04) ECHO:** `A3`
 5. **LED GREEN:** `A4`
 6. **LED RED:** `A5`
 
@@ -71,9 +71,9 @@
 17. **ARDUINO (pin D11)** to L298N (EnableB/ENB) (For Right Motor Speed Control)
 18. **ARDUINO (pin D12)** to Save PushButton
 19. **ARDUINO (pin D13)** to Yellow LED (Anode (Larger leg (if not cut)))
-20. **ARDUINO (pin A0)** to Left HC-05 (Trig)
-21. **ARDUINO (pin A1)** to Left HC-05 (Echo)
-22. **ARDUINO (pin A2)** to Right HC-05 (Trig)
-23. **ARDUINO (pin A3)** to Right HC-05 (Echo)
+20. **ARDUINO (pin A0)** to Left HC-SR04 (Trig)
+21. **ARDUINO (pin A1)** to Left HC-SR04 (Echo)
+22. **ARDUINO (pin A2)** to Right HC-SR04 (Trig)
+23. **ARDUINO (pin A3)** to Right HC-SR04 (Echo)
 24. **ARDUINO (pin A4)** to Green LED (Anode (Larger leg (if not cut)))
 25. **ARDUINO (pin A5)** to Red LED (Anode (Larger leg (if not cut)))
