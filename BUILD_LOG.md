@@ -1,31 +1,28 @@
-# Build Log
+# Engineering Build Log
 
-How we built this rover from scratch over 11 days—from our first brainstorming session to wiring up the physical hardware.
+Chronological log of the design, firmware development, hardware assembly, and testing milestones for the **Convertible Dual-Mode OAR & RC Rover**.
 
-## Day 1 — Choosing the Problem & Our Approach
-- **Problem Statement:** Most obstacle-avoidance robots that actually use AI rely on expensive boards like a Raspberry Pi or Jetson. Cheap Arduino robots almost always just run hardcoded `if-else` distance rules.
-- **Our Goal:** Build a genuinely affordable, self-learning rover using a standard Arduino UNO by fitting a sub-kilobyte reinforcement learning model (a 16-state × 4-action Q-table, taking just 256 bytes) directly onto the chip and saving what it learns in EEPROM.
+## Days 1–4 — Problem Definition & System Concept
+- **Problem Statement:** Replaced rigid, hardcoded `if-else` obstacle-avoidance rules with a genuine onboard Reinforcement Learning agent that runs on an affordable microcontroller instead of an expensive single-board computer.
+- **Core Architecture:** Designed a sub-kilobyte `16 × 4` Tabular Q-Learning model (`256 bytes` total, using 25% of the Arduino UNO's `1,024-byte` EEPROM) paired with dual sweeping ultrasonic sensors and a convertible roadmap for manual RC control.
 
-## Days 2 & 3 — Planning the Parts List
-- Listed every component needed to keep the build budget-friendly while still giving the rover proper sensing and power stability.
-- Finalized the core hardware: Arduino UNO, 2-wheel differential chassis (`27 × 16 cm`), L298N motor driver, two HC-SR04 ultrasonic sensors mounted on SG-90 micro servos, an HC-05 Bluetooth module, an LM2596 buck converter for clean `5V` power, plus tactile Save/Wipe buttons and Red/Yellow/Green status LEDs.
+## Days 5–6 — Bill of Materials & Power Rail Planning
+- **BOM Finalization:** Finalized the 21-item hardware and prototyping inventory totaling **₹3,408** (`₹2,738` for electronics and wiring + `₹670` for mounts, brackets, and assembly tools).
+- **Power Stability Design:** Planned a dual-rail power architecture separating the `12V` 3-cell battery motor drive (`L298N`) from a regulated `5.0V` logic rail (`LM2596` DC-DC buck converter) with a shared common ground to prevent brownout resets during high-torque pivot turns.
 
-## Day 4 — Paper Schematics & Starting the Code
-- Mapped out every single wire and pin assignment on paper first so we wouldn't run into pin conflicts later (like keeping hardware `D0`/`D1` free by putting HC-05 on `D5`/`D6` and using `D1` for the Wipe button).
-- Started writing the non-blocking Arduino firmware (`millis()` and `micros()` timers instead of `delay()`) so sensor sweeping, motor control, and Q-learning updates could run together smoothly.
+## Days 7–10 — Pinout Schematics & Threshold Calibration
+- **Pin Mapping:** Drafted complete pinout schematics on paper before wiring, assigning HC-05 Bluetooth to `SoftwareSerial` (`RX = D6`, `TX = D5` at `9600` baud) so hardware UART `D1` stays free for the physical Wipe pushbutton (`Save` on `D12`, `R/Y/G` status LEDs on `A5`/`D13`/`A4`).
+- **Spatial Calibration:** Calibrated the four distance bands (`> 110 cm` Far, `66–110 cm` Medium, `36–65 cm` Close, and `≤ 35 cm` Critical) to match the `27 × 16 cm` chassis footprint and `31.38 cm` swept spin diameter (`15.69 cm` spin radius).
 
-## Days 4 & 5 — Writing Firmware & Finalizing the Chassis Layout
-- Built out the 16-state Q-learning logic, optimistic Q-table initialization, symmetric left-right mirror learning, and reward shaping calibrated to our chassis size (`110 cm`, `65 cm`, and `35 cm` distance bands).
-- Decided where each board, battery cell, servo bracket, and mini breadboard would sit on the chassis so weight stayed balanced and wires could reach cleanly.
+## Days 11–20 — Non-Blocking Firmware & Telemetry Console
+- **Core Firmware (`main.ino`):** Implemented the zero-`delay()` `millis()`/`micros()` state machines, `0°–90°` mirrored servo sweeps (`15°` steps, `540 ms` one-way), `40 ms` inter-sensor cross-talk gap (`u1U2Gap`), `1200 ms` 3-sector memory expiry, and `250 ms` anti-jitter hysteresis hold (kept strictly below the `350 ms` action step).
+- **Q-Learning & EEPROM:** Built optimistic initialization (`5.0`), symmetric mirror-state updates (`0.5 × α`), per-state epsilon decay (`1.0 → 0.05`), and one-button EEPROM Save/Wipe persistence.
+- **Dashboard (`dashboard/index.html`):** Built the browser-based Web Serial API console with live sonar radar, `16 × 4` Q-Matrix heatmap, dual-channel oscilloscope, and offline simulator mode.
 
-## Day 7 — Completing the Core Code
-- Finished the main firmware (`AI_OAR_4X4_16_STATE.ino`), including `0°–90°` mirrored servo sweeps split into three `30°` zones per side, EEPROM save/wipe functions, LED status indicators, and `9600`-baud Bluetooth telemetry output.
+## Days 21–28 — Mechanical Assembly & Breadboard Wiring
+- **Chassis Integration:** Mounted the DC gear motors, wheels, 3-cell battery holder, `L298N` driver, `LM2596` buck converter, Arduino UNO, and dual servo-mounted `HC-SR04` brackets (`13.35 cm` sensor height above ground, `6.7 cm` center-to-center spacing) onto the `27 × 16 cm` deck.
+- **Circuit Wiring:** Wired the `5V`/ground distribution rails on the mini breadboard, connected all motor PWM/direction lines (`D2`–`D4`, `D7`–`D8`, `D11`), and installed the `220 Ω` current-limiting resistors for the Red, Yellow, and Green LEDs.
 
-## Day 8 — Mechanical Assembly & Mounting Components
-- Attached the motors, wheels, battery holder, L298N driver, LM2596 buck converter, Arduino UNO, and servo-mounted ultrasonic brackets onto the chassis, completing the physical build of the car.
-
-## Days 9 & 10 — Real-World Wiring & Connections
-- Connected all power rails, common grounds, motor control pins, ultrasonic triggers/echoes, servo signal wires, HC-05 pins, pushbuttons, and LEDs with `220 Ω` resistors onto the physical chassis and mini breadboard.
-
-## Day 11 — Cleaning Up & Organizing the Wiring
-- Routed, shortened, and secured loose jumper wires around the frame so nothing gets caught in the wheels or snags while the servos sweep back and forth.
+## Days 28–29 — Cable Management & Bench Verification
+- **Wire Routing:** Shortened, bundled, and secured loose jumper wires around the chassis frame so nothing snags in the wheels or restricts the `0°–90°` sweeping servo arcs.
+- **Timing & Memory Verification:** Verified the non-blocking timing hierarchy (`40 ms` gap → `250 ms` hysteresis → `350 ms` action step → `540 ms` one-way sweep → `1200 ms` sector TTL) and confirmed `768 bytes` of EEPROM remain free alongside the `256-byte` Q-table.
