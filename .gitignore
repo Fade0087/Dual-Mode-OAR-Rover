@@ -2,12 +2,22 @@
 .DS_Store
 Thumbs.db
 .vscode/
+~$*.docx
 
-# Arduino build artifacts
+# Secrets & environment
+.env
+.env.*
+
+# Node / dependencies
+node_modules/
+
+# Arduino & PlatformIO build artifacts
 *.hex
 *.elf
 *.bin
 build/
+.pio/
 
-# Exported telemetry logs
+# Exported telemetry & logs
 *.csv
+*.log

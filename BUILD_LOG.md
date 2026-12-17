@@ -1,31 +1,26 @@
-# Build Log
+# Engineering Build Log
 
-How we built this rover from scratch over 11 days—from our first brainstorming session to wiring up the physical hardware.
+Chronological notes on the design, firmware, hardware assembly, and calibration of the Convertible Dual-Mode OAR & RC Rover.
 
-## Day 1 — Choosing the Problem & Our Approach
-- **Problem Statement:** Most obstacle-avoidance robots that actually use AI rely on expensive boards like a Raspberry Pi or Jetson. Cheap Arduino robots almost always just run hardcoded `if-else` distance rules.
-- **Our Goal:** Build a genuinely affordable, self-learning rover using a standard Arduino UNO by fitting a sub-kilobyte reinforcement learning model (a 16-state × 4-action Q-table, taking just 256 bytes) directly onto the chip and saving what it learns in EEPROM.
+## Days 1-4: Problem Definition & System Concept
+- Chose an onboard 16-state by 4-action tabular Q-learning agent so the rover adapts to obstacles on an Arduino UNO (`256 bytes` for the Q-table out of `1,024 bytes` of EEPROM) without needing a Raspberry Pi or Jetson.
+- Planned the dual-mode roadmap to add manual Bluetooth RC switching later.
 
-## Days 2 & 3 — Planning the Parts List
-- Listed every component needed to keep the build budget-friendly while still giving the rover proper sensing and power stability.
-- Finalized the core hardware: Arduino UNO, 2-wheel differential chassis (`27 × 16 cm`), L298N motor driver, two HC-SR04 ultrasonic sensors mounted on SG-90 micro servos, an HC-05 Bluetooth module, an LM2596 buck converter for clean `5V` power, plus tactile Save/Wipe buttons and Red/Yellow/Green status LEDs.
+## Days 5-6: Bill of Materials & Power Rails
+- Finalized the 21-item BOM totaling Rs. 3,408 (Rs. 2,738 for electronics and wiring, Rs. 670 for mounts and tools).
+- Separated the battery motor rail from a regulated `5.0V` logic rail (`LM2596` buck converter) with a common ground to prevent brownout resets during pivot turns.
 
-## Day 4 — Paper Schematics & Starting the Code
-- Mapped out every single wire and pin assignment on paper first so we wouldn't run into pin conflicts later (like keeping hardware `D0`/`D1` free by putting HC-05 on `D5`/`D6` and using `D1` for the Wipe button).
-- Started writing the non-blocking Arduino firmware (`millis()` and `micros()` timers instead of `delay()`) so sensor sweeping, motor control, and Q-learning updates could run together smoothly.
+## Days 7-10: Pinout Schematics & Chassis Measurements
+- Mapped all Uno pins before wiring: Left motor (`PWMA=D5`, `AIN1=D2`, `AIN2=D4`), Right motor (`PWMB=D6`, `BIN1=D7`, `BIN2=D8`), Servos (`L=D9`, `R=D10`), HC-05 (`RX=D11`, `TX=D3`), Ultrasonic sensors (`u1=A0/A1`, `u2=A2/A3`), Save (`D12`), Wipe (`D1`), and LEDs (`R=A5`, `Y=D13`, `G=A4`).
+- Measured the physical chassis (`27 x 16 cm`, `11.1 cm` wheelbase, `15.5 cm` track, `15.69 cm` center-pivot spin radius, `13.35 cm` sensor height above ground, `6.7 cm` echo-to-echo spacing) in `docs/carDimensions.md`.
 
-## Days 4 & 5 — Writing Firmware & Finalizing the Chassis Layout
-- Built out the 16-state Q-learning logic, optimistic Q-table initialization, symmetric left-right mirror learning, and reward shaping calibrated to our chassis size (`110 cm`, `65 cm`, and `35 cm` distance bands).
-- Decided where each board, battery cell, servo bracket, and mini breadboard would sit on the chassis so weight stayed balanced and wires could reach cleanly.
+## Days 11-20: Non-Blocking Firmware & Telemetry Console
+- Built the `millis()`/`micros()` state machines for ultrasonic ranging, `40 ms` inter-sensor cross-talk gaps, servo stepping, button debouncing, LED blinking, and `350 ms` Q-learning updates.
+- Added optimistic Q-table initialization (`5.0`), symmetric left-right mirror updates (`0.5 * alpha`), per-state epsilon decay (`1.0 -> 0.05`), and EEPROM persistence.
+- Built `dashboard/index.html` using the Web Serial API with a 3D digital twin, Q-matrix heatmap, live oscilloscope, and timeline scrubber.
 
-## Day 7 — Completing the Core Code
-- Finished the main firmware (`AI_OAR_4X4_16_STATE.ino`), including `0°–90°` mirrored servo sweeps split into three `30°` zones per side, EEPROM save/wipe functions, LED status indicators, and `9600`-baud Bluetooth telemetry output.
-
-## Day 8 — Mechanical Assembly & Mounting Components
-- Attached the motors, wheels, battery holder, L298N driver, LM2596 buck converter, Arduino UNO, and servo-mounted ultrasonic brackets onto the chassis, completing the physical build of the car.
-
-## Days 9 & 10 — Real-World Wiring & Connections
-- Connected all power rails, common grounds, motor control pins, ultrasonic triggers/echoes, servo signal wires, HC-05 pins, pushbuttons, and LEDs with `220 Ω` resistors onto the physical chassis and mini breadboard.
-
-## Day 11 — Cleaning Up & Organizing the Wiring
-- Routed, shortened, and secured loose jumper wires around the frame so nothing gets caught in the wheels or snags while the servos sweep back and forth.
+## Days 21-29: Assembly, Calibration & Driver Upgrade
+- Assembled the 4WD chassis, power distribution rails, `220 ohm` LED resistors, and servo-mounted HC-SR04 brackets, then routed wires clear of the wheels and servo arcs.
+- Switched the servo sweep from mirrored (`0-90` / `180-90`) to complementary (`0-90 deg` left, `90-180 deg` right) with a `55 ms` settle stage (`stSettle`) so the forward direction stays covered and sensors never ping mid-swing.
+- Fixed stale-obstacle lag by lowering `hysteresisHold` to `150 ms`, tuning `sectorExpiryMs` to `950 ms` (just above the `~930 ms` one-way sweep), clearing sector timestamps on pivot/reverse, and adding a 4-byte `0x41494F52` EEPROM magic header.
+- Updated the motor stage from the BJT `L298N` to a MOSFET `TB6612FNG` (`STBY -> 5V`, active short-brake on stop, `ds = 125`, `ts = 150`) and recalibrated distance bands (`115 / 75 / 40 cm`) and the browser simulator's `400 x 400 cm` 2D raycast arena to match the physical rover.

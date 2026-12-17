@@ -1206,8 +1206,8 @@
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; font-family: var(--font-mono); font-size: 11px;">
             <div style="background: var(--bg-surface-elevated); padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
-              <span style="color: var(--text-dim); font-size: 9px; display: block;">CRUISE / TURN PWM</span>
-              <strong style="color: var(--text-main);">150</strong> <span style="color: var(--text-dim);">/</span> <strong style="color: var(--signal-amber);">100</strong>
+              <span style="color: var(--text-dim); font-size: 9px; display: block;">TB6612FNG PWM</span>
+              <strong style="color: var(--text-main);">125</strong> <span style="color: var(--text-dim);">/</span> <strong style="color: var(--signal-amber);">150</strong>
             </div>
             <div style="background: var(--bg-surface-elevated); padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border-subtle);">
               <span style="color: var(--text-dim); font-size: 9px; display: block;">MAST Z / TRACK</span>
@@ -1215,8 +1215,8 @@
             </div>
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 10px; font-family: var(--font-mono); color: var(--text-dim); margin-top: 4px;">
-            <span>Hyst: <strong style="color: var(--text-main);">250ms</strong></span>
-            <span>Sweep: <strong style="color: var(--text-main);">0-90 / 180-90&deg;</strong></span>
+            <span>Hyst: <strong style="color: var(--text-main);">150ms</strong></span>
+            <span>Sweep: <strong style="color: var(--text-main);">0-90 / 90-180&deg;</strong></span>
             <span>Spin R: <strong style="color: var(--text-main);">15.7cm</strong></span>
           </div>
         </div>
@@ -1414,19 +1414,20 @@
     const actionNames = ["Forward", "Pivot Right", "Pivot Left", "Reverse"];
     const bandNames = ["Far", "Medium", "Close", "Critical"];
     const bandClasses = ["band-far", "band-med", "band-close", "band-crit"];
-    const bandHeaders = ["Far (>110)", "Med (66-110)", "Close (36-65)", "Crit (<=35)"];
+    const bandHeaders = ["Far (>115)", "Med (76-115)", "Close (41-75)", "Crit (<=40)"];
 
     const maxRangeCm = 400;
-    const hysteresisHoldMs = 250; // Strictly < simulatorTickMs (350ms) so transitions register within 1 action tick
+    const hysteresisHoldMs = 150; // Matches main.ino hysteresisHold (150ms)
+    const sectorExpiryMs = 950;   // Matches main.ino sectorExpiryMs (950ms)
     const oscilloscopeWindowSize = 100;
     const simulatorTickMs = 350; // Matches Arduino actionDur
     const terminalMaxLines = 250;
     const bytesPerFrameEstimate = 96;
 
     const distanceThresholds = [
-      { distanceCm: 35, label: "35cm CRIT", strokeColor: "rgba(251, 113, 133, 0.48)", oscStrokeColor: "rgba(251, 113, 133, 0.42)", textColor: "#fb7185", showInOsc: true },
-      { distanceCm: 65, label: "65cm CLOSE", strokeColor: "rgba(245, 158, 11, 0.44)", oscStrokeColor: "rgba(245, 158, 11, 0.36)", textColor: "#f59e0b", showInOsc: true },
-      { distanceCm: 110, label: "110cm MED", strokeColor: "rgba(45, 212, 191, 0.36)", oscStrokeColor: "rgba(45, 212, 191, 0.3)", textColor: "#2dd4bf", showInOsc: true },
+      { distanceCm: 40, label: "40cm CRIT", strokeColor: "rgba(251, 113, 133, 0.48)", oscStrokeColor: "rgba(251, 113, 133, 0.42)", textColor: "#fb7185", showInOsc: true },
+      { distanceCm: 75, label: "75cm CLOSE", strokeColor: "rgba(245, 158, 11, 0.44)", oscStrokeColor: "rgba(245, 158, 11, 0.36)", textColor: "#f59e0b", showInOsc: true },
+      { distanceCm: 115, label: "115cm MED", strokeColor: "rgba(45, 212, 191, 0.36)", oscStrokeColor: "rgba(45, 212, 191, 0.3)", textColor: "#2dd4bf", showInOsc: true },
       { distanceCm: 400, label: "400cm FAR", strokeColor: "rgba(48, 62, 82, 0.4)", oscStrokeColor: "rgba(48, 62, 82, 0.4)", textColor: "#64748b", showInOsc: false }
     ];
 
@@ -2046,7 +2047,7 @@
       distanceThresholds.forEach((th) => {
         if (!th.showInOsc) return;
         ctx.strokeStyle = th.strokeColor;
-        ctx.lineWidth = th.distanceCm === 35 ? 1.8 : 1.1;
+        ctx.lineWidth = th.distanceCm === 40 ? 1.8 : 1.1;
         ctx.beginPath();
         let started = false;
         let labelPt = null;
@@ -2140,12 +2141,13 @@
       const ledRgb = (leftB <= 1 && rightB <= 1) ? [16, 185, 129] : (leftB === 3 && rightB === 3) ? [244, 63, 94] : [245, 158, 11];
       pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, -2.5, 2.5, roverSpecs.upperDeckTopCm, roverSpecs.upperDeckTopCm + 0.55, -2.0, 0.2, ledRgb, "rgba(255,255,255,0.4)");
 
-      // Animated mirrored sweep: Left 0..90 deg (outward -90 to forward 0), Right 180..90 deg (outward +90 to forward 0)
+      // Complementary sweep: Left 0..90 deg (outward -90 to forward 0), Right 90..180 deg (forward 0 to outward +90)
       const sweepProgress = 0.5 - 0.5 * Math.cos(nowMs * 0.0028);
-      const outwardRad = (1 - sweepProgress) * (Math.PI * 0.5);
+      const leftDirRad = -(1 - sweepProgress) * (Math.PI * 0.5);
+      const rightDirRad = sweepProgress * (Math.PI * 0.5);
       const sensors = [
-        { x: roverSpecs.leftEchoXCm, rotY: outwardRad, dirAngle: -outwardRad, anchorAngle: -0.785, distCm: frame.distLeft, label: "L" },
-        { x: roverSpecs.rightEchoXCm, rotY: -outwardRad, dirAngle: outwardRad, anchorAngle: 0.785, distCm: frame.distRight, label: "R" }
+        { x: roverSpecs.leftEchoXCm, rotY: -leftDirRad, dirAngle: leftDirRad, anchorAngle: -0.52, distCm: frame.distLeft, label: "L" },
+        { x: roverSpecs.rightEchoXCm, rotY: -rightDirRad, dirAngle: rightDirRad, anchorAngle: 0.52, distCm: frame.distRight, label: "R" }
       ];
 
       sensors.forEach((s) => {
@@ -2163,7 +2165,7 @@
         const visDist = Math.min(s.distCm, 125);
         const obsX = s.x + Math.sin(s.anchorAngle) * visDist;
         const obsZ = roverSpecs.sensorZCm + Math.cos(s.anchorAngle) * visDist;
-        const bandRgb = s.distCm <= 35 ? [251, 113, 133] : s.distCm <= 65 ? [245, 158, 11] : s.distCm <= 110 ? [45, 212, 191] : [52, 211, 153];
+        const bandRgb = s.distCm <= 40 ? [251, 113, 133] : s.distCm <= 75 ? [245, 158, 11] : s.distCm <= 115 ? [45, 212, 191] : [52, 211, 153];
         pushBoxFaces(faces, cx, cy, cosY, sinY, cosP, sinP, camDist, fov, obsX - 7.5, obsX + 7.5, 0, 17.5, obsZ - 1.8, obsZ + 1.8, bandRgb, "rgba(255,255,255,0.45)", s.anchorAngle, obsX, obsZ);
       });
 
@@ -2191,8 +2193,8 @@
         const pEdgeA = proj(s.x + Math.sin(s.dirAngle - halfBeam) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.dirAngle - halfBeam) * visDist);
         const pEdgeB = proj(s.x + Math.sin(s.dirAngle + halfBeam) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.dirAngle + halfBeam) * visDist);
         const pHit = proj(s.x + Math.sin(s.anchorAngle) * visDist, roverSpecs.sensorYCm, roverSpecs.sensorZCm + Math.cos(s.anchorAngle) * visDist);
-        const coneColor = s.distCm <= 35 ? `rgba(251, 113, 133, ${0.24 * dimOpacityScale})` : s.distCm <= 65 ? `rgba(245, 158, 11, ${0.20 * dimOpacityScale})` : s.label === "L" ? `rgba(45, 212, 191, ${0.18 * dimOpacityScale})` : `rgba(56, 189, 248, ${0.18 * dimOpacityScale})`;
-        const rayColor = s.distCm <= 35 ? "#fb7185" : s.distCm <= 65 ? "#f59e0b" : s.label === "L" ? "#2dd4bf" : "#38bdf8";
+        const coneColor = s.distCm <= 40 ? `rgba(251, 113, 133, ${0.24 * dimOpacityScale})` : s.distCm <= 75 ? `rgba(245, 158, 11, ${0.20 * dimOpacityScale})` : s.label === "L" ? `rgba(45, 212, 191, ${0.18 * dimOpacityScale})` : `rgba(56, 189, 248, ${0.18 * dimOpacityScale})`;
+        const rayColor = s.distCm <= 40 ? "#fb7185" : s.distCm <= 75 ? "#f59e0b" : s.label === "L" ? "#2dd4bf" : "#38bdf8";
 
         if (pOrigin && pEdgeA && pEdgeB) {
           ctx.fillStyle = coneColor;
@@ -2565,10 +2567,10 @@
           try { await chosenPort.close(); } catch (_) {}
         }
         if (err && err.name === "NotFoundError") {
-          appendTerminal("Port selection cancelled (ensure HC-05 is paired in OS Bluetooth settings first).", "system");
+          appendTerminal("Port selection cancelled. On Linux, pair HC-05 (PIN 1234), run 'sudo rfcomm bind 0 <MAC> 1', then select /dev/rfcomm0 (or HC-05 SPP) at 9600 baud.", "system");
         } else {
           console.error(err);
-          appendTerminal(`Serial Connection Error: ${err.message}`, "err");
+          appendTerminal(`Serial / BT Connection Error: ${err.message}`, "err");
         }
       } finally {
         isConnecting = false;
@@ -2765,9 +2767,9 @@
     }
 
     function getDistanceBand(distanceCm) {
-      if (distanceCm > 110) return 0;
-      if (distanceCm > 65) return 1;
-      if (distanceCm > 35) return 2;
+      if (distanceCm > 115) return 0;
+      if (distanceCm > 75) return 1;
+      if (distanceCm > 40) return 2;
       return 3;
     }
 
@@ -2783,17 +2785,123 @@
       return { band: currentBand, dangerTimestamp: now };
     }
 
+    // 2D Physical Arena & Complementary Raycast Kinematics (uses roverSpecs from car_dimensions.md)
+    const simArenaHalfCm = 200; // 400 x 400 cm walled arena
+    const simObstacles = [
+      { x: 0, z: 95, r: 22 },      // Center pillar ahead
+      { x: -95, z: 45, r: 24 },    // Left obstacle
+      { x: 95, z: 50, r: 24 },     // Right obstacle
+      { x: -55, z: -85, r: 20 },   // Rear-left obstacle
+      { x: 65, z: -75, r: 22 }     // Rear-right obstacle
+    ];
+    const simSpawnPoses = [
+      { label: "Open Arena", x: 0, z: -45, heading: 0 },
+      { label: "Left Wall Approach", x: -135, z: -20, heading: -0.45 },
+      { label: "Right Wall Approach", x: 135, z: -20, heading: 0.45 },
+      { label: "Center Pillar Corridor", x: -28, z: 25, heading: 0.15 },
+      { label: "Tight Corner", x: 145, z: 140, heading: 0.7 },
+      { label: "Left Critical Pinch", x: -162, z: 75, heading: -0.75 },
+      { label: "Right Critical Pinch", x: 162, z: 75, heading: 0.75 }
+    ];
+
+    function getSimSector(angleDeg) {
+      const rel = angleDeg <= 90 ? angleDeg : 180 - angleDeg;
+      if (rel < 30) return 0;
+      if (rel < 60) return 1;
+      return 2;
+    }
+
+    function raycastArena(ox, oz, dirX, dirZ) {
+      let minT = maxRangeCm;
+      // Arena boundary walls: [-simArenaHalfCm, +simArenaHalfCm]
+      if (dirX > 1e-5) minT = Math.min(minT, (simArenaHalfCm - ox) / dirX);
+      else if (dirX < -1e-5) minT = Math.min(minT, (-simArenaHalfCm - ox) / dirX);
+      if (dirZ > 1e-5) minT = Math.min(minT, (simArenaHalfCm - oz) / dirZ);
+      else if (dirZ < -1e-5) minT = Math.min(minT, (-simArenaHalfCm - oz) / dirZ);
+
+      // Circular obstacles
+      for (const obs of simObstacles) {
+        const fx = ox - obs.x;
+        const fz = oz - obs.z;
+        const b = 2 * (fx * dirX + fz * dirZ);
+        const c = fx * fx + fz * fz - obs.r * obs.r;
+        const disc = b * b - 4 * c;
+        if (disc >= 0) {
+          const t = (-b - Math.sqrt(disc)) * 0.5;
+          if (t > 1 && t < minT) minT = t;
+        }
+      }
+      return Math.max(4, Math.min(maxRangeCm, Math.round(minT)));
+    }
+
+    function updateSimSensors(sim, now) {
+      // Simulate ~2 servo steps per 350ms action tick (matching ~155ms/step in main.ino)
+      const cosH = Math.cos(sim.heading);
+      const sinH = Math.sin(sim.heading);
+      for (let s = 0; s < 2; s++) {
+        sim.servoAngle += sim.servoDir * 15;
+        if (sim.servoAngle >= 90) { sim.servoAngle = 90; sim.servoDir = -1; }
+        if (sim.servoAngle <= 0) { sim.servoAngle = 0; sim.servoDir = 1; }
+
+        const leftAngleDeg = sim.servoAngle;        // 0..90 deg
+        const rightAngleDeg = 90 + sim.servoAngle;  // 90..180 deg
+
+        // Sensor world origins (using roverSpecs leftEchoXCm=-3.0, rightEchoXCm=3.7, sensorZCm=10.0)
+        const lx = sim.x + roverSpecs.leftEchoXCm * cosH + roverSpecs.sensorZCm * sinH;
+        const lz = sim.z - roverSpecs.leftEchoXCm * sinH + roverSpecs.sensorZCm * cosH;
+        const rx = sim.x + roverSpecs.rightEchoXCm * cosH + roverSpecs.sensorZCm * sinH;
+        const rz = sim.z - roverSpecs.rightEchoXCm * sinH + roverSpecs.sensorZCm * cosH;
+
+        // World ray angles: 0 deg = -90 (left), 90 deg = 0 (forward), 180 deg = +90 (right)
+        const lWorldA = sim.heading + ((leftAngleDeg - 90) * Math.PI) / 180;
+        const rWorldA = sim.heading + ((rightAngleDeg - 90) * Math.PI) / 180;
+
+        const dL = raycastArena(lx, lz, Math.sin(lWorldA), Math.cos(lWorldA));
+        const dR = raycastArena(rx, rz, Math.sin(rWorldA), Math.cos(rWorldA));
+
+        const secL = getSimSector(leftAngleDeg);
+        const secR = getSimSector(rightAngleDeg);
+        const tStamp = now - (1 - s) * 155;
+        sim.leftSectors[secL] = dL;
+        sim.leftSectorTime[secL] = tStamp;
+        sim.rightSectors[secR] = dR;
+        sim.rightSectorTime[secR] = tStamp;
+        sim.latestLeft = dL;
+        sim.latestRight = dR;
+      }
+
+      const pickMin = (sectors, times, latest) => {
+        let best = maxRangeCm + 1;
+        for (let i = 0; i < 3; i++) {
+          if (times[i] > 0 && (now - times[i]) <= sectorExpiryMs && sectors[i] < best) {
+            best = sectors[i];
+          }
+        }
+        return best <= maxRangeCm ? best : latest;
+      };
+      sim.leftCm = pickMin(sim.leftSectors, sim.leftSectorTime, sim.latestLeft);
+      sim.rightCm = pickMin(sim.rightSectors, sim.rightSectorTime, sim.latestRight);
+    }
+
     function createInitialSimState(now = Date.now()) {
       const restored = loadSavedSimQTable();
-      const leftCm = 140;
-      const rightCm = 160;
-      const leftBand = getDistanceBand(leftCm);
-      const rightBand = getDistanceBand(rightCm);
-      return {
-        leftCm: leftCm,
-        rightCm: rightCm,
-        leftBand: leftBand,
-        rightBand: rightBand,
+      const spawn = simSpawnPoses[0];
+      const sim = {
+        x: spawn.x,
+        z: spawn.z,
+        heading: spawn.heading,
+        servoAngle: 0,
+        servoDir: 1,
+        leftSectors: [maxRangeCm, maxRangeCm, maxRangeCm],
+        rightSectors: [maxRangeCm, maxRangeCm, maxRangeCm],
+        leftSectorTime: [0, 0, 0],
+        rightSectorTime: [0, 0, 0],
+        latestLeft: 140,
+        latestRight: 160,
+        leftCm: 140,
+        rightCm: 160,
+        leftBand: 0,
+        rightBand: 0,
         leftDangerTime: now,
         rightDangerTime: now,
         epsilon: restored ? simMinEpsilon : simInitialEpsilon,
@@ -2801,15 +2909,23 @@
         stateVisits: restored ? restored.stateVisits : createEmptyVisitCounts(0),
         prevState: null,
         prevAction: null,
-        prevLeftBand: leftBand,
-        prevRightBand: rightBand,
-        prevLeftCm: leftCm,
-        prevRightCm: rightCm,
+        prevLeftBand: 0,
+        prevRightBand: 0,
+        prevLeftCm: 140,
+        prevRightCm: 160,
         steps: 0,
         scenarioIndex: 0,
         pendingRespawn: false,
         restoredFromStorage: Boolean(restored)
       };
+      updateSimSensors(sim, now);
+      sim.leftBand = getDistanceBand(sim.leftCm);
+      sim.rightBand = getDistanceBand(sim.rightCm);
+      sim.prevLeftBand = sim.leftBand;
+      sim.prevRightBand = sim.rightBand;
+      sim.prevLeftCm = sim.leftCm;
+      sim.prevRightCm = sim.rightCm;
+      return sim;
     }
 
     function getStateEpsilon(visits) {
@@ -2840,24 +2956,49 @@
       return bestActions[Math.floor(Math.random() * bestActions.length)];
     }
 
-    function advanceSimKinematics(sim, action) {
-      if (action === 0) {
-        // Forward: rover approaches obstacles ahead with slight left/right asymmetry
-        sim.leftCm = Math.max(20, sim.leftCm - Math.floor(8 + Math.random() * 18));
-        sim.rightCm = Math.max(20, sim.rightCm - Math.floor(8 + Math.random() * 18));
-      } else if (action === 1) {
-        // Pivot Right: left sensor swings away from obstacle, right swings slightly inward/varies
-        sim.leftCm = Math.min(350, sim.leftCm + Math.floor(18 + Math.random() * 20));
-        sim.rightCm = Math.max(25, Math.min(350, sim.rightCm + Math.floor(Math.random() * 18 - 8)));
-      } else if (action === 2) {
-        // Pivot Left: right sensor swings away from obstacle, left swings slightly inward/varies
-        sim.rightCm = Math.min(350, sim.rightCm + Math.floor(18 + Math.random() * 20));
-        sim.leftCm = Math.max(25, Math.min(350, sim.leftCm + Math.floor(Math.random() * 18 - 8)));
-      } else {
-        // Reverse: both sensors back away from close walls with slight heading drift
-        sim.leftCm = Math.min(350, sim.leftCm + Math.floor(14 + Math.random() * 18));
-        sim.rightCm = Math.min(350, sim.rightCm + Math.floor(14 + Math.random() * 18));
+    function collidesInArena(nx, nz) {
+      // Check against arena walls using 15.69cm swept spin radius (from car_dimensions.md)
+      const limit = simArenaHalfCm - roverSpecs.spinRadiusCm;
+      if (nx < -limit || nx > limit || nz < -limit || nz > limit) return true;
+      for (const obs of simObstacles) {
+        const dx = nx - obs.x;
+        const dz = nz - obs.z;
+        const minDist = obs.r + roverSpecs.spinRadiusCm;
+        if (dx * dx + dz * dz < minDist * minDist) return true;
       }
+      return false;
+    }
+
+    function advanceSimKinematics(sim, action, now) {
+      // TB6612FNG 350ms tick kinematics: ds=125 (~13cm/tick), ts=150 (~32deg/tick)
+      if (action === 0) {
+        const stepCm = 13.0;
+        const nx = sim.x + Math.sin(sim.heading) * stepCm;
+        const nz = sim.z + Math.cos(sim.heading) * stepCm;
+        if (!collidesInArena(nx, nz)) {
+          sim.x = nx;
+          sim.z = nz;
+        }
+      } else if (action === 1) {
+        sim.heading += 0.56; // Pivot Right (~32 deg)
+        sim.leftSectorTime = [0, 0, 0];
+        sim.rightSectorTime = [0, 0, 0];
+      } else if (action === 2) {
+        sim.heading -= 0.56; // Pivot Left (~32 deg)
+        sim.leftSectorTime = [0, 0, 0];
+        sim.rightSectorTime = [0, 0, 0];
+      } else {
+        const stepCm = 11.0;
+        const nx = sim.x - Math.sin(sim.heading) * stepCm;
+        const nz = sim.z - Math.cos(sim.heading) * stepCm;
+        if (!collidesInArena(nx, nz)) {
+          sim.x = nx;
+          sim.z = nz;
+        }
+        sim.leftSectorTime = [0, 0, 0];
+        sim.rightSectorTime = [0, 0, 0];
+      }
+      updateSimSensors(sim, now);
     }
 
     function computePivotReward(prevPrimaryBand, prevSecondaryBand, nextPrimaryBand, prevPrimaryCm, currPrimaryCm) {
@@ -2908,19 +3049,23 @@
     function stepSimulator(sim, now = Date.now()) {
       if (sim.pendingRespawn) {
         sim.pendingRespawn = false;
-        sim.scenarioIndex = (sim.scenarioIndex + 1) % simScenarios.length;
-        const scenario = simScenarios[sim.scenarioIndex];
-        sim.leftCm = scenario.leftCm;
-        sim.rightCm = scenario.rightCm;
+        sim.scenarioIndex = (sim.scenarioIndex + 1) % simSpawnPoses.length;
+        const spawn = simSpawnPoses[sim.scenarioIndex];
+        sim.x = spawn.x;
+        sim.z = spawn.z;
+        sim.heading = spawn.heading;
+        sim.leftSectorTime = [0, 0, 0];
+        sim.rightSectorTime = [0, 0, 0];
+        updateSimSensors(sim, now);
         sim.leftBand = getDistanceBand(sim.leftCm);
         sim.rightBand = getDistanceBand(sim.rightCm);
         sim.leftDangerTime = now;
         sim.rightDangerTime = now;
         sim.prevState = null;
         sim.prevAction = null;
-        appendTerminal(`[SIM] Episode spawn: ${scenario.label} (L=${sim.leftCm}cm, R=${sim.rightCm}cm).`, "system");
+        appendTerminal(`[SIM] Arena respawn: ${spawn.label} (L=${sim.leftCm}cm, R=${sim.rightCm}cm).`, "system");
       } else if (sim.prevAction !== null) {
-        advanceSimKinematics(sim, sim.prevAction);
+        advanceSimKinematics(sim, sim.prevAction, now);
       }
 
       const leftHyst = applyHysteresis(getDistanceBand(sim.leftCm), sim.leftBand, sim.leftDangerTime, now, hysteresisHoldMs);

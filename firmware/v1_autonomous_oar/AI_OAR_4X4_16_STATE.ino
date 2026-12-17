@@ -3,21 +3,24 @@
 #include <SoftwareSerial.h>
 #include <math.h>
 
-#define tx 5    
-#define rx 6 
-#define mls 3   // Left motor PWM (Timer2)
-#define mld1 2
-#define mld2 4
-#define mrs 11  // Right motor PWM (Timer2)
-#define mrd1 7
-#define mrd2 8
-#define ds 150 //drive speed
-#define ts 100 //turning speed
+#define tx 3    
+#define rx 11 
+// TB6612FNG Dual MOSFET Motor Driver (wire TB6612FNG STBY pin -> 5V VCC)
+#define mls 5   // Left motor PWMA (Timer0)
+#define mld1 2  // Left motor AIN1
+#define mld2 4  // Left motor AIN2
+#define mrs 6   // Right motor PWMB (Timer0)
+#define mrd1 7  // Right motor BIN1
+#define mrd2 8  // Right motor BIN2
+// Calibrated for TB6612FNG MOSFET (~0.5V drop vs ~2.5V on BJT L298N)
+#define ds 125  // Cruise drive speed (controlled travel per 350ms tick)
+#define ts 150  // Pivot turning speed (overcomes 4WD skid-steer scrub without spinout)
 #define sl 9  //servo left 
 #define sr 10  //servo right
-#define sMinDeg 0   // left servo outward limit (0 deg = full left, 90 deg = straight ahead)
-#define sMaxDeg 90  // forward center limit (right servo mirrors 180..90 deg)
-#define sStepDeg 15 // 6 steps across 0..90 deg (~540ms one-way trip, 3 equal 30-deg zones)
+#define sMinDeg 0   // left servo outward limit (right = 90 + servoAngle)
+#define sMaxDeg 90  // left forward center limit (right = 180 outward)
+#define sStepDeg 15 // 6 steps across 0..90 deg (L) & 90..180 deg (R)
+#define servoSettleMs 55 // ms for servo to physically reach 15 deg step before pinging
 #define u1Trig A0
 #define u1Echo A1
 #define u2Trig A2
@@ -27,10 +30,19 @@
 #define u1U2Gap 40 // Gets a time gap bw u1 u2 scan
 #define maxDist 400 // value for nothing is detected
 #define saveButton 12
-#define wipeButton 1
+#define wipeButton 1 // WARNING: D1 is Hardware UART TX; avoid pressing while USB-Serial is active
 #define ledRed A5   // Critical 
 #define ledYellow 13  // Danger
 #define ledGreen A4 // Clear
+
+// Physical Car & Sensor Geometry (from car_dimensions.md)
+#define CAR_LENGTH_CM       27.0f
+#define CAR_WIDTH_CM        16.0f
+#define CAR_WHEELBASE_CM    11.1f
+#define CAR_TRACK_CM        15.5f
+#define CAR_SPIN_RADIUS_CM  15.69f // sqrt(27^2 + 16^2) / 2 center-pivot swept radius
+#define SENSOR_RECESS_CM    3.5f   // sensor sits 3.5cm behind front bumper (Z=10cm vs 13.5cm)
+#define SENSOR_HEIGHT_CM    13.35f // 4.65cm chassis + 8.7cm mast above floor
 
 #define nState 16 // 4 x 4 bands
 #define nAction 4
@@ -43,14 +55,15 @@
 #define debounce 50
 #define blinkInterval 100 // ms per flash state
 #define eepromAddr 0
+#define eepromMagic 0x41494F52UL // "AIOR" magic header to prevent false EEPROM loads
 #define qValidLimit 1000.0f  //Q beyond this is treated as corrupt
 #define serialBaud  9600
-// Distance band thresholds (calibrated for 27x16 cm chassis, ~15.7 cm spin radius)
-#define bandFar 110
-#define bandMedium 65
-#define bandClose 35
-#define hysteresisHold 250 // Strictly < actionDur (350ms) so transitions register within 1 tick
-#define sectorExpiryMs 1200 // Covers one full 0->90->0 round-trip (~1.08s) without premature expiry
+// Distance band thresholds (derived from 15.69cm spin radius + 3.5cm recess + 350ms stopping margin)
+#define bandFar 115
+#define bandMedium 75
+#define bandClose 40
+#define hysteresisHold 150 
+#define sectorExpiryMs 950 // > ~930ms one-way sweep so forward zone stays valid; cleared on pivot/rev
 #define nSectors 3
 
 // ENUMS
@@ -60,7 +73,8 @@ enum Action { actForward = 0,
               actReverse = 3 };
 
 // Sensor/servo states
-enum SensorStage {stTrigL, 
+enum SensorStage {stSettle,
+                  stTrigL, 
                   stEchoL, 
                   stGapL,
                   stTrigR, 
@@ -154,20 +168,21 @@ void  updateLEDs();
 void  updateSerialCommands();
 void  emitTelemetry(float reward);
 
-// MOTOR CONTROL
-// speed > 0 forward, < 0 reverse, 0 stop (coast). Magnitude is PWM duty.
+// MOTOR CONTROL (TB6612FNG MOSFET: IN1=IN2=HIGH -> Short Brake on stop)
 void driveMotor(uint8_t en, uint8_t inA, uint8_t inB, int speed) {
   if (speed > 0) {
     digitalWrite(inA, HIGH);
     digitalWrite(inB, LOW);
+    analogWrite(en, constrain(speed, 0, 255));
   } else if (speed < 0) {
     digitalWrite(inA, LOW);
     digitalWrite(inB, HIGH);
+    analogWrite(en, constrain(-speed, 0, 255));
   } else {
-    digitalWrite(inA, LOW);
-    digitalWrite(inB, LOW);
+    digitalWrite(inA, HIGH);
+    digitalWrite(inB, HIGH);
+    analogWrite(en, 0);
   }
-  analogWrite(en, constrain(abs(speed), 0, 255));
 }
 
 void setMotors(int leftSpeed, int rightSpeed) {
@@ -196,7 +211,7 @@ void executeAction(int action) {
   }
 }
 
-// SERVO SWEEP (Left: 0->90 deg, Right mirrored: 180->90 deg)
+// SERVO SWEEP (Complementary: Left 0..90 deg, Right 90..180 deg simultaneously)
 void advanceServos(){
   servoAngle += servoDir * sStepDeg;
   if (servoAngle >= sMaxDeg) { 
@@ -209,7 +224,7 @@ void advanceServos(){
   }
 
   servoLeft.write(servoAngle);
-  servoRight.write(180 - servoAngle);
+  servoRight.write(90 + servoAngle);
 }
 
 // NON-BLOCKING ULTRASONIC RANGING
@@ -264,6 +279,12 @@ int sectorMinDist(const int sectors[], const unsigned long times[], int latestDi
 void updateSensors() {
   int d;
   switch (sensorStage) {
+    case stSettle:
+      if (millis() - gapStartMs >= servoSettleMs) {
+        sensorStage = stTrigL;
+      }
+      break;
+
     case stTrigL:
       startTrigger(u1Trig);
       sensorStage = stEchoL;
@@ -291,7 +312,7 @@ void updateSensors() {
 
     case stEchoR:
       if (pollEcho(u2Echo, d)) {
-        int sec = getSector(180 - servoAngle);
+        int sec = getSector(90 + servoAngle);
         rightSectors[sec] = d;
         rightSectorTime[sec] = millis();
         distRightCm = sectorMinDist(rightSectors, rightSectorTime, d);
@@ -302,15 +323,15 @@ void updateSensors() {
 
     case stGapR:
       if (millis() - gapStartMs >= u1U2Gap) {
-        advanceServos();                  
-        sensorStage = stTrigL;
+        advanceServos();
+        gapStartMs = millis();
+        sensorStage = stSettle;
       }
       break;
   }
 }
 
 // Q-LEARNING
-// Divide 90-deg quadrant evenly into 3 equal 30-deg zones per side (L: 0..90, R: 180..90)
 int getSector(int angle) {
   int rel = (angle <= 90) ? angle : (180 - angle); // 0=outward side, 90=straight ahead
   if (rel < 30) return 0; // Zone 0: Outer flank (L: 0-29, R: 180-151)
@@ -468,6 +489,13 @@ void beginAction() {
   prevDistLeftCm = distLeftCm;
   prevDistRightCm = distRightCm;
   currentAction = chooseAction(currentState);
+  if (currentAction != actForward) {
+    // Invalidate pre-turn sector cache so post-pivot readings reflect the new heading
+    for (int i = 0; i < nSectors; i++) {
+      leftSectorTime[i] = 0;
+      rightSectorTime[i] = 0;
+    }
+  }
   executeAction(currentAction);
   actionStartMs = millis();
   actionActive  = true;
@@ -526,7 +554,9 @@ void emitTelemetry(float reward) {
 
 //EEPROM save
 void saveQTable() {
-  EEPROM.put(eepromAddr, qTable);
+  uint32_t magic = eepromMagic;
+  EEPROM.put(eepromAddr, magic);
+  EEPROM.put(eepromAddr + sizeof(magic), qTable);
   btSerial.println("Q-table saved to EEPROM");
   
   //LED feedback
@@ -540,7 +570,7 @@ void saveQTable() {
 }
 
 void wipeQTable() {
-  for (unsigned int i = 0; i < sizeof(qTable); i++) {
+  for (unsigned int i = 0; i < sizeof(uint32_t) + sizeof(qTable); i++) {
     EEPROM.update(eepromAddr + i, 0xFF);
   }
   
@@ -555,6 +585,8 @@ void wipeQTable() {
   filteredRightBand = 0;
   epsilon = epStart;
   exploitMode = false;
+  actionActive = false;
+  setMotors(0, 0);
   
   btSerial.println("EEPROM Wiped. Learning restarted from scratch.");
   
@@ -569,8 +601,14 @@ void wipeQTable() {
 }
 
 bool loadQTable() {
+  uint32_t magic = 0;
+  EEPROM.get(eepromAddr, magic);
+  if (magic != eepromMagic) {
+    return false;
+  }
+
   float tmp[nState][nAction];
-  EEPROM.get(eepromAddr, tmp);
+  EEPROM.get(eepromAddr + sizeof(magic), tmp);
 
   for (int s = 0; s < nState; s++) {
     for (int a = 0; a < nAction; a++) {
@@ -584,7 +622,6 @@ bool loadQTable() {
   return true;
 }
 
-// Non-blocking remote command handler for HC-05 ('S' = Save, 'W' = Wipe)
 void updateSerialCommands() {
   while (btSerial.available() > 0) {
     char cmd = (char)btSerial.read();
@@ -632,7 +669,7 @@ void updateLEDs() {
       digitalWrite(blinkTargetPin, currentBlinkState ? HIGH : LOW);
       blinkFlashesLeft--;
     }
-    return; // Skip normal environmental tracking while blinking
+    return; 
   }
 
   // Normal environmental LED tracking using the new 16-state band math
@@ -658,11 +695,14 @@ void updateLEDs() {
 }
 
 void setup() {
-  // Hardware Serial is intentionally NOT started so D0/D1 stay normal GPIO (wipeButton on D1)
   btSerial.begin(serialBaud);
 
-  // RNG seed before configuring A5 as ledRed output
-  randomSeed(analogRead(A5) ^ micros());
+  // Mix floating/sensor ADC readings with micros() so PRNG seed varies across boots
+  uint32_t seed = micros();
+  for (int i = 0; i < 8; i++) {
+    seed = (seed << 3) ^ (uint32_t)analogRead(A1) ^ (uint32_t)analogRead(A3) ^ micros();
+  }
+  randomSeed(seed);
 
   // Motors
   pinMode(mls, OUTPUT); 
@@ -674,9 +714,11 @@ void setup() {
   setMotors(0, 0);
 
   // Sensors
-  pinMode(u1Trig, OUTPUT); 
+  pinMode(u1Trig, OUTPUT);
+  digitalWrite(u1Trig, LOW);
   pinMode(u1Echo, INPUT);
-  pinMode(u2Trig, OUTPUT); 
+  pinMode(u2Trig, OUTPUT);
+  digitalWrite(u2Trig, LOW);
   pinMode(u2Echo, INPUT);
 
   // Buttons & LEDs
@@ -688,11 +730,13 @@ void setup() {
   pinMode(ledYellow, OUTPUT);
   pinMode(ledGreen, OUTPUT);
 
-  // Servos
+  // Servos (complementary: Left 0..90 deg, Right 90..180 deg)
   servoLeft.attach(sl);
   servoRight.attach(sr);
   servoLeft.write(sMinDeg);
-  servoRight.write(180 - sMinDeg);
+  servoRight.write(90 + sMinDeg);
+  gapStartMs = millis();
+  sensorStage = stSettle;
 
   initQTable(qOptimisticInit);
   if (loadQTable()) {
@@ -710,7 +754,7 @@ void setup() {
 }
 
 void loop() {
-  updateSensors();        // Machine 1: pings + mirrored servo sweep
+  updateSensors();        // Machine 1: pings + complementary servo sweep (L:0-90, R:90-180)
   updateButtons();        // Machine 3: EEPROM save/wipe on press
   updateSerialCommands(); // Remote save/wipe commands over HC-05 / UART
   updateLEDs();           // Machine 4: Visual State Indicator & Blinker
