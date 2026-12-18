@@ -1,0 +1,223 @@
+DUAL-MODE OAR ROVER — OWNER REVIEW NOTES
+Documentation revision: beginner-friendly build guide
+Purpose: resolve unclear or unverified project details before the guide is described as build-ready.
+
+HOW TO READ THIS FILE
+---------------------
+The README and relevant guides use labels such as “OWNER REVIEW REQUIRED — OR-01”.
+Each ID below points to the exact question that the repository owner should answer.
+These are not claims that the hardware is faulty. They identify details that the
+current repository documents do not prove clearly enough for a new builder.
+
+Line numbers refer to this documentation-branch revision. If later edits move a
+line, use the file name, section heading, and OR-ID to find the same item.
+
+OR-01 — BATTERY AND COMPLETE POWER PATH  [CRITICAL BEFORE HARDWARE BUILD]
+Affected locations:
+  - docs/wiring.md, lines 9 and 71–92 (power architecture and required diagram)
+  - docs/START_HERE.md, lines 5 and 38–40 (build warning)
+  - docs/bom.md, lines 15–16 (converter and battery entries)
+
+What is unclear:
+  The notes describe a battery, an LM2596 converter, a 5 V logic rail, a motor
+  supply, and shared ground, but do not provide one verified as-built diagram.
+  The exact battery pack and the precise destinations of the supply rails are
+  not fully documented.
+
+Please confirm or provide:
+  1. The exact battery pack model and its published specifications.
+  2. The actual power path from the pack to the motor driver, converter, Arduino,
+     sensors, servos, and Bluetooth module.
+  3. Which devices use each regulated supply rail.
+  4. The ground arrangement shown on the final circuit diagram.
+  5. The converter's measured output setting in the assembled project.
+
+Evidence to close:
+  One labelled circuit/power diagram that matches the physical rover, plus a
+  clear photograph of the actual power-distribution wiring. Do not fill this gap
+  by guessing from an older note.
+
+OR-02 — EXACT TB6612FNG BOARD AND STBY CONNECTION  [CRITICAL BEFORE BUILD]
+Affected locations:
+  - docs/wiring.md, lines 9, 13–25, and 71–90
+  - docs/bom.md, line 10
+
+What is unclear:
+  The firmware is written for a TB6612FNG, and the project notes say STBY is
+  held high, but the exact breakout/module variant and its physical pin labels
+  are not identified in a final diagram. Different carrier boards may arrange
+  their connectors differently.
+
+Please confirm or provide:
+  1. A photograph or product/board identifier for the exact installed module.
+  2. Its printed pin labels and which Arduino signals reach them.
+  3. The actual STBY connection in the assembled rover.
+  4. The motor-supply and logic-supply connections, cross-referenced to OR-01.
+
+Evidence to close:
+  A labelled photograph or diagram of the exact board used in the rover. Keep
+  the firmware pin map separate from the physical power diagram.
+
+OR-03 — PHYSICAL MOTOR GROUPING AND DIRECTION  [BUILD / TEST CONFIRMATION]
+Affected locations:
+  - docs/wiring.md, line 25
+  - docs/architecture.md, lines 57–64
+  - docs/TESTING.md, lines 21 and 31
+
+What is unclear:
+  The firmware names left and right motor commands, but the written repository
+  material does not conclusively show which physical motors are connected to
+  each driver channel or prove that the rover moves in the named direction.
+
+Please confirm or provide:
+  1. Which physical motors are connected to motor channel A and channel B.
+  2. How the four chassis motors are grouped on the two driver channels.
+  3. Whether the current polarity makes Forward, Reverse, Pivot Left, and Pivot
+     Right match the names used in the firmware documentation.
+
+Evidence to close:
+  A labelled motor-to-driver diagram or photograph, plus a dated direction-test
+  record for all four actions. Keep the wheels clear and perform testing only
+  under appropriate experienced supervision.
+
+OR-04 — HC-05 RX INPUT-VOLTAGE COMPATIBILITY  [ELECTRICAL CONFIRMATION]
+Affected locations:
+  - docs/wiring.md, lines 40–53
+  - docs/bom.md, line 14
+
+What is unclear:
+  The firmware signal direction is documented (Arduino D11 receives from HC-05
+  TXD; Arduino D3 transmits to HC-05 RXD), but the exact HC-05 breakout board and
+  its RXD input-voltage requirements are not identified. The repository does
+  not prove whether the installed board provides the required input protection
+  or level conversion.
+
+Please confirm or provide:
+  The exact HC-05 board/breakout variant and its manufacturer's input-level
+  information, together with a diagram or photo showing the actual interface
+  used in this rover.
+
+Evidence to close:
+  A verified module identification and circuit detail. Do not assume all boards
+  sold as HC-05 have identical input circuitry.
+
+OR-05 — WIPE BUTTON ON D1 / HARDWARE UART TX SHARING  [FIRMWARE-HARDWARE REVIEW]
+Affected locations:
+  - docs/wiring.md, lines 55–69
+  - docs/START_HERE.md, lines 83–91
+  - README.md, line 113
+
+What is unclear:
+  The sketch assigns the Wipe button to D1, which is also the Arduino UNO
+  hardware UART TX pin. The documentation flags this shared use, but does not
+  establish the exact physical wiring or the expected behaviour while USB
+  upload/debugging is active.
+
+Please confirm or provide:
+  1. A photo or circuit detail of the physical Wipe-button wiring.
+  2. Whether the button can affect upload or serial activity on the assembled
+     board.
+  3. Whether D1 is intentionally retained for this hardware revision or should
+     be moved in a later firmware revision.
+
+Evidence to close:
+  An owner-confirmed note and a repeatable test record for the intended use.
+  Do not remove the warning unless the hardware/firmware behaviour is verified.
+
+OR-06 — HC-05 TELEMETRY VERSUS USB DASHBOARD CONNECTION  [SOFTWARE REVIEW]
+Affected locations:
+  - README.md, lines 53 and 138
+  - docs/START_HERE.md, lines 68–77
+  - docs/architecture.md, lines 120–138
+
+What is unclear:
+  The checked firmware uses SoftwareSerial on D11/D3 for telemetry and remote
+  commands. It does not send that telemetry through the Arduino UNO USB Serial
+  interface. The dashboard is present in the repository, but the exact tested
+  procedure for connecting the paired HC-05 serial port through the browser and
+  operating system is not fully established by the documentation.
+
+Please confirm or provide:
+  1. Which operating systems and browsers have been tested with the HC-05 link.
+  2. The exact user steps for pairing and selecting the serial device.
+  3. Whether direct USB telemetry is intentionally unsupported in this firmware
+     version, or whether a separate USB telemetry feature is planned/implemented.
+
+Evidence to close:
+  A tested connection procedure with browser/OS versions and a sample received
+  telemetry line. Until then, keep direct USB telemetry labelled unsupported or
+  unverified for the checked sketch.
+
+OR-07 — BILL OF MATERIALS QUANTITIES, PART VARIANTS, AND COST  [PURCHASE-LIST REVIEW]
+Affected locations:
+  - docs/bom.md, lines 3, 10–16, 22–39, and 41–54
+  - README.md, lines 114–115
+
+What is unclear:
+  Some quantities are copied from the older BOM, the old list includes an
+  L298N rather than the current TB6612FNG, and the ₹3,408 total is historical.
+  Several exact models, wire lengths, and prices are still missing.
+
+Please confirm or provide:
+  1. The exact component list and quantity used in the physical build.
+  2. The actual chassis motor model and driver/module variants.
+  3. The exact battery and HC-05 board details.
+  4. Current prices with purchase date/source, or receipts if the aim is to show
+     the actual historical project cost.
+
+Evidence to close:
+  An owner-approved BOM with quantities, model/variant, source, and price. Until
+  then, the document must remain marked as not purchase-ready and ₹3,408 must
+  remain labelled historical.
+
+OR-08 — MOTOR STOP / BRAKING BEHAVIOUR  [CODE-TO-HARDWARE CONFIRMATION]
+Affected locations:
+  - docs/architecture.md, lines 144–146
+  - docs/TESTING.md, lines 21 and 32
+
+What is unclear:
+  A firmware comment describes short braking, while the documented output state
+  sets both direction inputs HIGH and PWM to zero. A source comment alone does
+  not establish the physical behaviour of the exact driver board and wiring.
+
+Please confirm or provide:
+  Check the exact driver/module truth table against the actual signal state and
+  record what the assembled rover does when a stop is commanded.
+
+Evidence to close:
+  A code-reference note and dated, controlled test result. Until then, describe
+  the behaviour neutrally as “stop command” rather than promising a brake mode.
+
+OR-09 — REPEATABLE PHYSICAL TEST RESULTS  [EVIDENCE REQUIRED]
+Affected locations:
+  - docs/TESTING.md, especially lines 1–21 and the unrecorded test rows
+  - README.md, lines 158–169
+
+What is unclear:
+  The repository describes implemented code features, but the test log does not
+  yet contain dated, repeatable results for the physical rover. Therefore the
+  documentation cannot make measured success-rate, accuracy, or reliability
+  claims.
+
+Please confirm or provide:
+  For each test, record the date, firmware commit, hardware revision, test
+  surface, obstacle layout, trial count, observed result, and supporting photo,
+  video, or serial log. Separate simulator results from physical-rover results.
+
+Evidence to close:
+  Completed test records with reproducible conditions. Leave untested entries
+  as “Not recorded”; do not change them to “Pass” based on expectation.
+
+OWNER REVIEW SUMMARY
+--------------------
+The items that block calling the repository beginner-buildable are OR-01 and
+OR-02 because the complete power diagram and exact driver-board details must be
+clear before a new builder follows the wiring. OR-03, OR-04, and OR-05 also need
+confirmation before the physical wiring guide is presented as final. OR-06 must
+be resolved before advertising USB dashboard telemetry. OR-07 to OR-09 improve
+purchase accuracy, hardware claims, and engineering credibility.
+
+The owner can review and merge the documentation branch while these labels
+remain visible, provided the repository continues to state clearly that the
+guides are not yet a fully verified build manual. Each item can be closed later
+with a small follow-up commit and supporting evidence.
