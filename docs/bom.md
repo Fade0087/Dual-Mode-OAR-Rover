@@ -1,46 +1,58 @@
-# Bill of Materials (BOM)
+# Bill of Materials (BOM) — Parts and Tools
 
-Complete hardware, electronics, and prototyping inventory for the **Convertible AI-Powered OAR & RC Rover**.
+This is a beginner-friendly parts reference. It explains each component in plain language. **It is not yet a purchase-ready shopping list:** several quantities and exact part variants are inherited from an older BOM and need owner confirmation. See `OWNER_REVIEW_NOTES.txt` (OR-02, OR-04, OR-07).
 
-## Core Electronics & Actuation
+## Main electronics and movement
 
-| Sl. No. | Component                         | Qty   | Unit Cost (INR) | Total (INR) | Role / Notes                                         |
-| :-----: | :-------------------------------: | :---: | :------------:  | :---------: | :--------------------------------------------------: |
-| 1       | **Arduino UNO** (ATmega328P)      | 1     | ₹550            | ₹550        | Main microcontroller (16 MHz, 1 KB EEPROM)           |
-| 2       | **Car Chassis Kit**               | 1     | ₹750            | ₹750        | Differential-drive frame, DC gear motors, and wheels |
-| 3       | **L298N Motor Driver**            | 1     | ₹210            | ₹210        | Dual H-bridge motor controller                       |
-| 4       | **HC-SR04 Ultrasonic Sensor**     | 2     | ₹120            | ₹240        | Left (`u1`) and right (`u2`) obstacle ranging        |
-| 5       | **Micro Servo Motor**             | 2     | ₹160            | ₹320        | Sweeps each ultrasonic sensor `0°–180°`              |
-| 6       | **LM2596 DC-DC Buck Converter**   | 1     | ₹100            | ₹100        | Steps down battery voltage to regulated rail         |
-| 7       | **Battery Cells**                 | 3     | ₹70             | ₹210        | Primary power source                                 |
-| 8       | **Battery Holder**                | 1     | ₹40             | ₹40         | 3-cell battery mount                                 |
-                                               
-## Controls, Indicators & Wiring              
-                                              
-| Sl. No. | Component                         | Qty   | Unit Cost (INR) | Total (INR) | Role / Notes                                         |
-| :-----: | :-------------------------------: | :---: | :-------------: | :---------: | :--------------------------------------------------: |
-| 9       | **Tactile Pushbutton**            | 2     | ₹10             | ₹20         | EEPROM Save (`D12`) and Wipe (`D3`) triggers         |
-| 10      | **LEDs (Red, Yellow, Green)**     | 3     | ₹3              | ₹9          | Real-time proximity & EEPROM status indicators       |
-| 11      | **220 $\Omega$ Resistor**         | 3     | ₹3              | ₹9          | Current-limiting resistors for RYG LEDs              |
-| 12      | **Mini Breadboard**               | 1     | ₹50             | ₹50         | Power bus & signal distribution                      | 
-| 13      | **Male-to-Male Jumper Wires**     | 20    | ₹3              | ₹60         | Breadboard-to-Arduino connections                    |
-| 14      | **Male-to-Female Jumper Wires**   | 20    | ₹3              | ₹60         | Sensor, servo, and motor driver connections          |
-| 15      | **Hookup Wire (Loose)**           | 8     | ₹5 (×2m)        | ₹10         | Power rail & chassis extensions                      |
-                                                                     
-## Mechanical Mounts & Assembly Consumables                    
-                                                                      
-| Sl. No. | Component / Tool                  | Qty   | Cost (INR)      | Notes                                               |
-| :-----: | :-------------------------------: | :---: | :-------------: | :-------------------------------------------------: |
-| 16      | **Ultrasonic Sensor Bracket**     | 2     | ₹80             | Mounts HC-SR04 sensors to the servo (`₹40 × 2`)     |
-| 17      | **Hot Glue & Sticks**             | 1 set | ₹315            | Hot Glue Gun + Glue Stick (`₹200 + ₹115`)           |
-| 18      | **Double-Sided Tape**             | 1     | ₹20             | Secures breadboard, buck converter, and UNO         |
-| 19      | **Electrical Insulation Tape**    | 1     | ₹15             | Wire insulation & strain relief                     |
-| 20      | **Paper Cutter**                  | 1     | ₹40             | Chassis & cable trimming                            |
-| 21      | **Digital Multimeter**            | 1     | ₹200            | Continuity checks & LM2596 voltage calibration      |
+| Component | Quantity | What it does | Notes |
+|---|---:|---|---|
+| Arduino UNO (ATmega328P) | 1 | The robot's small computer. It reads the sensors and decides which movement to make. | Current firmware target. |
+| TB6612FNG motor driver | 1 listed | Allows the Arduino to control the direction and speed of the DC motors. | **Current firmware driver. OWNER REVIEW REQUIRED — OR-02:** confirm the exact board/module version, pin labels, and STBY arrangement before buying or wiring. |
+| 4WD chassis kit with DC gear motors and wheels | 1 kit | Forms the body of the rover and provides its four-wheel movement. | **OWNER REVIEW REQUIRED — OR-03 and OR-07:** record the exact motor model, motor count, and which motors are grouped on each driver channel. |
+| HC-SR04 ultrasonic sensor | 2 | Measures how far away an object is by sending sound and listening for its echo. | One is assigned to the left side and one to the right side. |
+| SG90-style micro servo | 2 | Turns each ultrasonic sensor so it can scan different directions. | The firmware uses complementary left and right sweeps. |
+| HC-05 Bluetooth module | 1 listed | Provides a wireless serial connection for commands and telemetry. | The checked firmware uses SoftwareSerial at 9600 baud. **OWNER REVIEW REQUIRED — OR-04 and OR-06:** confirm the exact breakout-board model, RX input-voltage requirements, and supported dashboard connection route. |
+| LM2596 buck converter | 1 listed | Reduces an input voltage to a lower regulated voltage. | The project notes describe a 5 V logic rail. **OWNER REVIEW REQUIRED — OR-01:** confirm what this specific converter powers and the measured output setting in the final build. |
+| Battery cells and holder | 3 cells / 1 holder in the old BOM | Supplies power to the rover. | **OWNER REVIEW REQUIRED — OR-01 and OR-07:** exact cell model, chemistry, capacity, configuration, holder, and protection details are not confirmed. Do not use this quantity as a purchase specification. |
 
----
+## Controls, indicators, and wiring
 
-## Cost Summary
-* **Electronics, Power & Wiring Subtotal:** ₹2,738
-* **Mounts, Tools & Assembly Consumables:** ₹670
-* **Total Build Cost:** **₹3,408**
+| Component | Quantity | What it does |
+|---|---:|---|
+| Tactile pushbutton | 2 | One saves the Q-table; the other clears it and restarts learning. |
+| LEDs (red, yellow, green) | 3 | Show the proximity state and save/wipe feedback. |
+| 220 Ω resistors | 3 | Limit current through the LEDs. |
+| Mini breadboard | 1 | Provides a convenient way to distribute low-voltage connections. |
+| Male-to-male jumper wires | 20 in old BOM | Connect boards and breadboard points. |
+| Male-to-female jumper wires | 20 in old BOM | Connect modules and sensors. |
+| Hookup wire | Listed as 8 lengths in old BOM | Extends power and signal connections where needed. |
+
+## Mounting and tools
+
+| Item | Quantity in old BOM | Purpose |
+|---|---:|---|
+| Ultrasonic sensor brackets | 2 | Hold the sensors on the servo arms. |
+| Hot glue and glue sticks | 1 set | General mounting support. |
+| Double-sided tape | 1 | Helps secure lightweight modules. |
+| Electrical insulation tape | 1 | Helps protect and bundle wires. |
+| Paper cutter | 1 | Listed as an assembly tool; use only with appropriate supervision. |
+| Digital multimeter | 1 | Used to check electrical values and continuity during supervised testing. |
+
+## Historical cost note
+
+**OWNER REVIEW REQUIRED — OR-07:** the old BOM records **₹3,408**, including an **L298N** motor driver and prices from the original build. The current firmware uses a **TB6612FNG**, so ₹3,408 is not a verified current build cost. The owner should confirm every quantity and part variant, then update prices from purchase receipts or dated supplier quotations. Until then, treat the old total as historical only.
+
+## Specifications that should be added
+
+**OWNER REVIEW REQUIRED — OR-07:** before this becomes a purchase-ready list, the project owner should fill in:
+
+- Exact 4WD chassis and motor model.
+- Exact TB6612FNG module/board version.
+- Battery cell model, chemistry, capacity, configuration, and holder type.
+- HC-05 board variant and its input-voltage requirements.
+- Actual wire lengths and connector types.
+- Current price and purchase source for each part.
+
+## Power and handling note
+
+Do not select or connect a battery based only on the phrase “12 V” in an older note. The exact cell pack is not sufficiently specified in the repository. Ask an experienced person to check the battery, buck converter, motor-driver supply, and common ground before applying power. Disconnect power before changing connections.
