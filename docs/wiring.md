@@ -1,79 +1,91 @@
-# AI OAR — Pins & Connections
+# Wiring Reference — Current Firmware Pin Map
 
-## Pins
+This page lists the Arduino signal pins used by the current firmware file:
 
-### Digital Pins
-1. **HC-05 TX:** `5`
-2. **HC-05 RX:** `6`
-3. **LEFT MOTOR SPEED:** `3`
-4. **LEFT MOTOR INPUT1:** `2`
-5. **LEFT MOTOR INPUT2:** `4`
-6. **RIGHT MOTOR SPEED:** `11`
-7. **RIGHT MOTOR INPUT1:** `7`
-8. **RIGHT MOTOR INPUT2:** `8`
-9. **SERVO LEFT:** `9`
-10. **SERVO RIGHT:** `10`
-11. **SAVE BUTTON:** `12`
-12. **WIPE BUTTON:** `1`
-13. **LED YELLOW:** `13`
+`firmware/v1_autonomous_oar/AI_OAR_4X4_16_STATE.ino`
 
-### Analog Pins
-1. **US1(HC-SR04) TRIG:** `A0`
-2. **US1(HC-SR04) ECHO:** `A1`
-3. **US2(HC-SR04) TRIG:** `A2`
-4. **US2(HC-SR04) ECHO:** `A3`
-5. **LED GREEN:** `A4`
-6. **LED RED:** `A5`
+The pin assignments below are taken from that sketch. They replace older pin tables that refer to the L298N driver or different HC-05 pins.
 
-## Connections
+> **Note:** This is a firmware signal map, not a complete as-built power schematic. Verify the battery pack, TB6612FNG supply pins (`VM`/`VCC`), LM2596 output (`5 V`), `STBY` wiring, and common ground before applying power.
 
-1. **BATTERY 12V (-VE) TO:**
-   1. L298N (GND)
-   2. LM2596 (Vin-)
-2. **BATTERY 12V (+VE) TO:**
-   1. L298N (12V)
-   2. LM2596 (Vin+)
-   > **Note:** Regulate LM2596 to output 5V.
-3. **LM2596 (VOUT+) TO:** BREADBOARD(1 rail to make it the +ve rail)
-4. **BREADBOARD (+ve rail) TO:**
-   1. HC-SR04 (Vcc) (Left)
-   2. HC-SR04 (Vcc) (Right)
-   3. SG-90 (Vcc) (Right)
-   4. SG-90 (Vcc) (Left)
-   5. HC-05 (Vcc)
-   6. ARDUINO(VCC)
-   > **Note:** Connect one of the pins from 1 row to another row of the breadboard if you run out of pins to use on that row.
-5. **ARDUINO (GND)** to BREADBOARD (2nd rail say -ve rail)
-6. **BREADBOARD (-ve rail) TO:** 
-   1. HC-SR04 (GND) (Left)
-   2. HC-SR04 (GND) (Right)
-   3. SG-90 (GND) (Left)
-   4. SG-90 (GND) (Right)
-   5. HC-05 (GND)
-   6. 220 Ω resistor (any terminal)
-   7. 220 Ω resistor (any terminal)
-   8. 220 Ω resistor (any terminal)
-   9. Save PushButton (any of the 4 legs)
-   10. Wipe PushButton (any of the 4 legs)
-   11. LM2596 (VOUT -)
-   12. L298N (GND)
-   > **Note:** Connect one of the pins from 1 row to another row of the breadboard if you run out of pins to use on that row.
-7. **ARDUINO (pin D1)** to Wipe Pushbutton (diagonally from the GND connected leg of the button)
-8. **ARDUINO (pin D2)** to L298N (IN1) (For Left Motor direction 1)
-9. **ARDUINO (pin D5)** to L298N (EnableA/ENA) (For Left Motor Speed Control)
-10. **ARDUINO (pin D4)** to L298N (IN2) (For Left Motor direction 2)
-11. **ARDUINO (pin D3)** to HC-05 (tx)
-12. **ARDUINO (pin D11)** to HC-05 (rx)
-13. **ARDUINO (pin D7)** to L298N (IN3) (Right Motor Direction 1)
-14. **ARDUINO (pin D8)** to L298N (IN4) (Right Motor Direction 2)
-15. **ARDUINO (pin D9)** to SG-90 (Signal (Yellow wire)) (Left)
-16. **ARDUINO (pin D10)** to SG-90 (Signal (Yellow wire)) (Right)
-17. **ARDUINO (pin D6)** to L298N (EnableB/ENB) (For Right Motor Speed Control)
-18. **ARDUINO (pin D12)** to Save PushButton
-19. **ARDUINO (pin D13)** to Yellow LED (Anode (Larger leg (if not cut)))
-20. **ARDUINO (pin A0)** to Left HC-SR04 (Trig)
-21. **ARDUINO (pin A1)** to Left HC-SR04 (Echo)
-22. **ARDUINO (pin A2)** to Right HC-SR04 (Trig)
-23. **ARDUINO (pin A3)** to Right HC-SR04 (Echo)
-24. **ARDUINO (pin A4)** to Green LED (Anode (Larger leg (if not cut)))
-25. **ARDUINO (pin A5)** to Red LED (Anode (Larger leg (if not cut)))
+## 1. Motor driver signal pins
+
+The current firmware is written for a **TB6612FNG** motor driver.
+
+| Arduino UNO pin | TB6612FNG signal | Purpose |
+|---|---|---|
+| D5 | PWMA | Left motor speed control |
+| D2 | AIN1 | Left motor direction input 1 |
+| D4 | AIN2 | Left motor direction input 2 |
+| D6 | PWMB | Right motor speed control |
+| D7 | BIN1 | Right motor direction input 1 |
+| D8 | BIN2 | Right motor direction input 2 |
+| 5 V logic rail | STBY | Firmware comment says to hold the driver out of standby by connecting STBY to 5 V |
+
+Verify that the motor outputs connect to the left and right motor groups according to the actual chassis wiring, and confirm forward, reverse, pivot-left, and pivot-right directions with the wheels lifted clear before running on the floor.
+
+## 2. Sensors and servos
+
+| Part | Signal | Arduino UNO pin |
+|---|---|---|
+| Left HC-SR04 | TRIG | A0 |
+| Left HC-SR04 | ECHO | A1 |
+| Right HC-SR04 | TRIG | A2 |
+| Right HC-SR04 | ECHO | A3 |
+| Left servo | Signal | D9 |
+| Right servo | Signal | D10 |
+
+The firmware moves the left sensor through `0°–90°` and the right sensor through `90°–180°`, in `15°` steps. It waits `55 ms` after a servo movement before the next sensor reading and keeps a `40 ms` gap between the left and right ultrasonic measurements.
+
+## 3. HC-05 Bluetooth serial pins
+
+The sketch defines `rx = D11` and `tx = D3`, then creates `SoftwareSerial btSerial(rx, tx)`.
+
+| Arduino UNO pin | Connects to HC-05 pin | Direction from Arduino's point of view |
+|---|---|---|
+| D11 (SoftwareSerial RX) | HC-05 TXD | Arduino receives data from the module |
+| D3 (SoftwareSerial TX) | HC-05 RXD | Arduino sends data to the module |
+
+The HC-05 TXD/RXD lines are crossed in this way because one device's transmit line must reach the other device's receive line.
+
+> **Voltage note:** HC-05 breakout boards vary. Confirm your module's RXD input-level requirements (and add a voltage divider/level shifter if needed for `5 V` Arduino TX → `3.3 V` RXD).
+
+The firmware uses **9600 baud**.
+
+## 4. Buttons and LEDs
+
+| Function | Arduino UNO pin | Notes |
+|---|---|---|
+| Save Q-table button | D12 | Configured as `INPUT_PULLUP`; the button input is active LOW. |
+| Wipe Q-table button | D1 | Configured as `INPUT_PULLUP`; the button input is active LOW. |
+| Yellow LED | D13 | Proximity / status indicator |
+| Green LED | A4 | Clear-state / save indicator |
+| Red LED | A5 | Critical-state / wipe indicator |
+
+Each LED must have an appropriate current-limiting resistor in series. The old BOM lists three 220 Ω resistors.
+
+### D1 warning (shared with hardware UART TX)
+
+`D1` is the Arduino UNO hardware UART TX pin as well as the firmware's Wipe-button pin. Avoid pressing the Wipe button during USB sketch uploads or serial activity.
+
+## 5. Power architecture
+
+The build follows this general power arrangement:
+
+- A battery pack supplies the rover motor rail (`VM`).
+- An LM2596 buck converter provides a regulated **5 V logic rail** (`VCC`, sensors, servos, and HC-05).
+- The motor supply is kept separate from the regulated logic rail.
+- All low-voltage sections share a **common ground**.
+
+> **Before powering:** a single labelled as-built power schematic is still to be added. Confirm battery chemistry/voltage, LM2596 output (`5 V` measured with a multimeter), TB6612FNG `VM`/`VCC`/`STBY` pins, HC-05 logic level, and motor polarity before connecting the battery. Disconnect power before changing wiring.
+
+## 6. Known legacy documentation conflicts
+
+Do not follow these old details without checking the current sketch:
+
+- The old wiring guide uses an **L298N** and its ENA/ENB connections. The current firmware uses a **TB6612FNG**.
+- The old pin table lists HC-05 pins D5/D6; the current sketch uses D11 for SoftwareSerial RX and D3 for SoftwareSerial TX.
+- The old wiring guide reverses the HC-05 signal labels in its connection list. Use the direction table in section 3 above.
+- The old BOM says the Wipe button is on D3. The current sketch assigns it to D1.
+
+The Arduino sketch is the source for the current firmware pin definitions, but the final physical wiring must still be checked against the assembled rover. A signal pin listed here is not proof that the matching physical wire has been connected or tested.
